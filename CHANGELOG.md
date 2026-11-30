@@ -37,8 +37,13 @@ Upstream PyCPL 1.0.5 and PyHDRL 1.0.1 (ESO, 2026-11-27); C libraries unchanged
   (PIPE-13187).
 - Unpickling `cpl.core.ErrorFrame`/`hdrl.core.ErrorFrame` swapped code and function
   name (PIPE-13114).
-- pybind11 3.1 variant resolution and the `Matrix[slice]` segfault (PIPE-13067). The
-  build pin stays at `pybind11<3.1` for now.
+- pybind11 3.1 variant resolution and the `Matrix[slice]` segfault (PIPE-13067).
+
+### Build
+
+- The pybind11 build requirement is `>=2.11.1,<3.2`, upstream's range, instead of
+  `<3.1`. With 3.1.0 both suites pass, and so do the round-trip smoke test and
+  `eso-bugs/10_*`. `uv.lock` upgraded.
 - `offset_saa_kernels` and `test_fit` no longer fail at random.
 
 

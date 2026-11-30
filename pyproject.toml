@@ -49,8 +49,9 @@ Homepage = "http://www.eso.org/sci/software/pycpl"
 Documentation = "http://www.eso.org/sci/software/pycpl"
 Source = "https://ftp.eso.org/pub/dfs/pipelines/libraries/pycpl"
 [build-system]
-# pybind11 3.1.0 broke std::variant resolution; see eso-bugs/10_*.py
-requires = ["setuptools>=77", "wheel", "pybind11>=2.8,<3.1", "cmake"]
+# Same range as upstream PyCPL 1.0.5. 3.1 needed its variant fix (eso-bugs/10_*.py),
+# so check the next minor at runtime before widening this.
+requires = ["setuptools>=77", "wheel", "pybind11>=2.11.1,<3.2", "cmake"]
 build-backend = "setuptools.build_meta"
 
 [tool.pycpl.upstream]
