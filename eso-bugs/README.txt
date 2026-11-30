@@ -28,7 +28,7 @@ Scripts
 3_hdrl_value_unpicklable.py          Value namedtuple unpicklable -> breaks multiprocessing
 4_hdrl_imagelist_indexing.py         no negative indexing + off-by-one bound check
 5_hdrl_image_asarray_silent.py       np.asarray() returns a 0-d object array, silently
-6_cpl_image_maskedarray_silent_nan.py  Image(MaskedArray) discards the mask as NaN (PyCPL)
+6_cpl_image_maskedarray_silent_nan.py  Image(MaskedArray) discards the mask as NaN (PyCPL) -- PIPE-13057
 7_cpl_detector_zone_def_dangling.py  zone_def passed as a dangling pointer (PyCPL) -- file first
 8_cpl_polynomial_fit_leak.py         Polynomial.fit leaks sampsym; delete on new[] (PyCPL)
 9_cpl_vector_wrap_allocator.md       new[] buffer freed by CPL with free() (PyCPL, inspection only)
@@ -44,6 +44,7 @@ non-contiguous input still takes the slow path).
 Still open: 2, 6, 8, 9, the get_noise_ring leak noted under 7, and 11. 6 changed
 symptom: Image(MaskedArray) now takes the memcpy path and copies the raw values under
 the mask instead of NaN-ing them; the mask is still discarded silently.
+Reported on PIPE-13057, 2026-11-30.
 
 NOTE: 11 is about ESO's test suite, not the bindings, and needs no reproducer script:
 run their tests/cplcore/test_polynomial.py on Linux aarch64.
