@@ -36,6 +36,15 @@ Scripts
 11_test_polynomial_long_double_aarch64.md  their own test suite is not portable to aarch64 (PyCPL)
 12_cpl_image_from_array_slow.py     Image(ndarray) never memcpys (strides compared to 1); complex arrays rejected (PyCPL, PIPE-13172)
 
+Status as of PyCPL 1.0.5 / PyHDRL 1.0.1 (2026-11-27)
+---------------------------------------------------
+Fixed upstream: 1 (as image[y][x], PIPE-13055), 3 (PIPE-13056), 4 (PIPE-13059),
+5 (PIPE-13058), 7 zone_def (PIPE-13064), 10 (PIPE-13067), 12 (PIPE-13050, PIPE-13172;
+non-contiguous input still takes the slow path).
+Still open: 2, 6, 8, 9, the get_noise_ring leak noted under 7, and 11. 6 changed
+symptom: Image(MaskedArray) now takes the memcpy path and copies the raw values under
+the mask instead of NaN-ing them; the mask is still discarded silently.
+
 NOTE: 11 is about ESO's test suite, not the bindings, and needs no reproducer script:
 run their tests/cplcore/test_polynomial.py on Linux aarch64.
 

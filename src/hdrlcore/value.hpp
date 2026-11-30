@@ -17,6 +17,8 @@
 #ifndef PYHDRL_CORE_VALUE_HPP_
 #define PYHDRL_CORE_VALUE_HPP_
 
+#include <cmath>
+
 #include <cpl_type.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/pytypes.h>
@@ -74,8 +76,7 @@ struct type_caster<hdrl::core::Value>
 
   static handle cast(hdrl::core::Value src, return_value_policy, handle)
   {
-    py::module_ col = py::module_::import("collections");
-    py::object ntup = col.attr("namedtuple")("Value", "data error invalid");
+    py::object ntup = py::module_::import("hdrl.core").attr("Value");
     py::object result;
     if (std::isnan(src.v.data)) {
       result = ntup(py::none(), py::none(), true);

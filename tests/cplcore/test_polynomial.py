@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -16,20 +16,17 @@
 
 import copy
 import platform
+import subprocess
 from random import random
 
 import numpy as np
 import pytest
-import subprocess
-
 from cpl import core as cplcore
 
 
 @pytest.fixture
 def fit_cmp(request):
-    def _fit_cmp(
-        poly, samppos, fitvals, dimdeg, maxdeg, sampsym=None, fitsigm=None, mindeg=None
-    ):
+    def _fit_cmp(poly, samppos, fitvals, dimdeg, maxdeg, sampsym=None, fitsigm=None, mindeg=None):
         "Fit and compare to a higher dimension fit with a zero-degree"
         poly.fit(samppos, fitvals, dimdeg, maxdeg, sampsym, fitsigm, mindeg)
         mdim = poly.dimension
@@ -112,10 +109,7 @@ def fit_cmp(request):
                     assert (
                         poly.compare(
                             self0p,
-                            max(np.fabs(k0), 1)
-                            * pow(10.0, degree)
-                            * mytol
-                            * np.finfo(np.double).eps,
+                            max(np.fabs(k0), 1) * pow(10.0, degree) * mytol * np.finfo(np.double).eps,
                         )
                         == 0
                     )
@@ -143,18 +137,16 @@ def vector_get_mse(request):
 
 class TestPolynomial:
     def test_2d_numpy_equiv(self):
-        import numpy
+        import numpy as np
 
         # P(x, y) = 4 + 1x + 7y + 10xy + 3x² + 2xy³
         #         = (4 + 1x + 3x²) + (7 + 10x)y + (2x)y³
 
-        np_term1_coeff = numpy.polynomial.Polynomial([4, 1, 3])  # P(x) = 4 + 1x + 3x²
-        np_term2_coeff = numpy.polynomial.Polynomial([7, 10])  # P(x) = 7 + 10x
-        np_term3_coeff = numpy.polynomial.Polynomial([0, 2])  # P(x) = 2x
+        np_term1_coeff = np.polynomial.Polynomial([4, 1, 3])  # P(x) = 4 + 1x + 3x²
+        np_term2_coeff = np.polynomial.Polynomial([7, 10])  # P(x) = 7 + 10x
+        np_term3_coeff = np.polynomial.Polynomial([0, 2])  # P(x) = 2x
 
-        np_poly = numpy.polynomial.Polynomial(
-            [np_term1_coeff, np_term2_coeff, 0, np_term3_coeff]
-        )
+        np_poly = np.polynomial.Polynomial([np_term1_coeff, np_term2_coeff, 0, np_term3_coeff])
 
         cpl_poly = cplcore.Polynomial(2)  # 2-dimensional
         cpl_poly.set_coeff([0, 0], 4)
@@ -174,23 +166,21 @@ class TestPolynomial:
         assert np_poly(-8)(6) == -6562
 
     def test_numpy_conversion(self):
-        import numpy
+        import numpy as np
 
         # P(x, y) = 4 + 1x + 7y + 10xy + 3x² + 2xy³
         #         = (4 + 1x + 3x²) + (7 + 10x)y + (2x)y³
 
-        np_term1_coeff = numpy.polynomial.Polynomial([4, 1, 3])  # P(x) = 4 + 1x + 3x²
-        np_term2_coeff = numpy.polynomial.Polynomial([7, 10])  # P(x) = 7 + 10x
-        np_term3_coeff = numpy.polynomial.Polynomial([0, 2])  # P(x) = 2x
+        np_term1_coeff = np.polynomial.Polynomial([4, 1, 3])  # P(x) = 4 + 1x + 3x²
+        np_term2_coeff = np.polynomial.Polynomial([7, 10])  # P(x) = 7 + 10x
+        np_term3_coeff = np.polynomial.Polynomial([0, 2])  # P(x) = 2x
 
-        np_poly = numpy.polynomial.Polynomial(
-            [np_term1_coeff, np_term2_coeff, 0, np_term3_coeff]
-        )
+        np_poly = np.polynomial.Polynomial([np_term1_coeff, np_term2_coeff, 0, np_term3_coeff])
 
         assert cplcore.Polynomial.from_numpy(np_poly).eval([-8, 6]) == -6562
 
     @pytest.mark.parametrize(
-        "evalh_true, xy",
+        ("evalh_true", "xy"),
         (
             [
                 (-8.17776e-05, [1e3, 1e2]),  # Evaluate at a specific point, at a root
@@ -320,10 +310,8 @@ class TestPolynomial:
         # Unordered insertion
         fit_cmp(poly1a, samppos1, taylor, False, [3], mindeg=[0])
         eps, redchisq = vector_get_mse(taylor, poly1a, samppos1)
-        assert 0.0 <= redchisq
-        assert np.isclose(
-            eps, 0.0, atol=4359 * np.finfo(np.double).eps * np.finfo(np.double).eps
-        )
+        assert redchisq >= 0.0
+        assert np.isclose(eps, 0.0, atol=4359 * np.finfo(np.double).eps * np.finfo(np.double).eps)
 
     def test_repr(self):
         empty = cplcore.Polynomial(1)
@@ -370,7 +358,7 @@ class TestPolynomial:
 #------------------------------------
 """
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         assert contents == outp

@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,12 +14,13 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import cpl
-import pytest
-import os
-import numpy as np
 import copy
+import os
 import subprocess
+
+import cpl
+import numpy as np
+import pytest
 
 
 @pytest.fixture
@@ -51,7 +52,7 @@ def image_and_bpm_1(request):
     return to_ret.cast(request.param), bpm
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def apertures_test_one():
     # Subject the aperture to some self-consistency checks
     def _apertures_test_one(apertures):
@@ -85,14 +86,14 @@ def apertures_test_one():
     return _apertures_test_one
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def apertures_test_one_idx():
     "apertures_test_one, but use an index __getitem__ to get each aperture"
 
     # Subject the aperture to some self-consistency checks
     def _apertures_test_one_idx(apertures):
         nsize = len(apertures)
-        for i in range(0, nsize):
+        for i in range(nsize):
             _ = apertures[i].npix
             assert apertures[i].left <= apertures[i].pos_x
             assert apertures[i].pos_x <= apertures[i].right
@@ -121,7 +122,7 @@ def apertures_test_one_idx():
     return _apertures_test_one_idx
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def apertures_test_one_iter():
     "apertures_test_one, but use an iterator to get each aperture"
 
@@ -157,7 +158,7 @@ def apertures_test_one_iter():
     return _apertures_test_one_iter
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def sort_test():
     # Test sorting correctness
     def _sort_test(aperts):
@@ -179,7 +180,7 @@ def sort_test():
     return _sort_test
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def sort_test_idx():
     "Test sort, but use index to get individual apertures"
 
@@ -187,17 +188,17 @@ def sort_test_idx():
     def _sort_test(aperts):
         # By peaks
         aperts.sort_by_max()
-        for pos in range(0, len(aperts) - 1):
+        for pos in range(len(aperts) - 1):
             assert aperts[pos + 1].max <= aperts[pos].max
 
         # By size
         aperts.sort_by_npix()
-        for pos in range(0, len(aperts) - 1):
+        for pos in range(len(aperts) - 1):
             assert aperts[pos + 1].npix <= aperts[pos].npix
 
         # By brightness
         aperts.sort_by_flux()
-        for pos in range(0, len(aperts) - 1):
+        for pos in range(len(aperts) - 1):
             assert aperts[pos + 1].flux <= aperts[pos].flux
 
     return _sort_test
@@ -227,9 +228,7 @@ class TestApertures:
     #                                                             int(3 * IMAGESZ2 / 4), int(3 * IMAGESZ2 / 4)))
     #     apertures_test_one(aperts.Apertures)
 
-    def test_extract_window(
-        self, cpl_image_fill_test_create, apertures_test_one, sort_test
-    ):
+    def test_extract_window(self, cpl_image_fill_test_create, apertures_test_one, sort_test):
         IMAGESZ2 = 512
         imd = cpl_image_fill_test_create(IMAGESZ2, IMAGESZ2)
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
@@ -284,7 +283,7 @@ class TestApertures:
         labels[0][0] = 1.0
         aperts = cpl.drs.Apertures(img, labels)
         apertures_test_one(aperts)
-        assert 1 == len(aperts)
+        assert len(aperts) == 1
 
     @pytest.mark.parametrize(
         "image_1",
@@ -383,9 +382,7 @@ class TestApertures:
         [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT],
         indirect=["image_and_bpm_1"],
     )
-    def test_thresholding_statistics(
-        self, image_and_bpm_1, apertures_test_one, sort_test
-    ):
+    def test_thresholding_statistics(self, image_and_bpm_1, apertures_test_one, sort_test):
         img, bpm = image_and_bpm_1
         imb = copy.deepcopy(img)
         imb.reject_from_mask(bpm)
@@ -411,9 +408,7 @@ class TestApertures:
         with pytest.raises(cpl.core.DataNotFoundError):
             cpl.drs.Apertures.extract_sigma(imd, 100.0)
 
-    def test_extract_sigma(
-        self, cpl_image_fill_test_create, apertures_test_one, sort_test
-    ):
+    def test_extract_sigma(self, cpl_image_fill_test_create, apertures_test_one, sort_test):
         imd = cpl_image_fill_test_create(512, 512)
         aperts = cpl.drs.Apertures.extract_sigma(imd, 0.5)
         apertures_test_one(aperts)
@@ -425,9 +420,7 @@ class TestApertures:
         with pytest.raises(cpl.core.DataNotFoundError):
             cpl.drs.Apertures.extract_mask(imd, bpm)
 
-    def test_extract_mask(
-        self, cpl_image_fill_test_create, apertures_test_one, sort_test
-    ):
+    def test_extract_mask(self, cpl_image_fill_test_create, apertures_test_one, sort_test):
         imd = cpl_image_fill_test_create(512, 512)
         bpm = cpl.core.Mask(512, 512)
         bpm = ~bpm
@@ -440,9 +433,7 @@ class TestApertures:
         [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT],
         indirect=["image_and_bpm_1"],
     )
-    def test_thresholding_statistics_idx(
-        self, image_and_bpm_1, apertures_test_one_idx, sort_test_idx
-    ):
+    def test_thresholding_statistics_idx(self, image_and_bpm_1, apertures_test_one_idx, sort_test_idx):
         img, bpm = image_and_bpm_1
         imb = copy.deepcopy(img)
         imb.reject_from_mask(bpm)
@@ -468,9 +459,7 @@ class TestApertures:
         [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT],
         indirect=["image_and_bpm_1"],
     )
-    def test_thresholding_statistics_iter(
-        self, image_and_bpm_1, apertures_test_one_iter, sort_test_idx
-    ):
+    def test_thresholding_statistics_iter(self, image_and_bpm_1, apertures_test_one_iter, sort_test_idx):
         img, bpm = image_and_bpm_1
         imb = copy.deepcopy(img)
         imb.reject_from_mask(bpm)
@@ -516,8 +505,7 @@ class TestApertures:
         to_save = tmpdir.mkdir("dump_files_tmp").join("apertures_dump.txt")
         IMAGESZ2 = 512
         imd = cpl.core.Image.load(
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/apertures_test_image.fits"
+            os.path.dirname(os.path.realpath(__file__)) + "/test_images/apertures_test_image.fits"
         )
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
         aperts = cpl.drs.Apertures.extract_window(
@@ -547,8 +535,7 @@ class TestApertures:
 """
         IMAGESZ2 = 512
         imd = cpl.core.Image.load(
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/apertures_test_image.fits"
+            os.path.dirname(os.path.realpath(__file__)) + "/test_images/apertures_test_image.fits"
         )
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
         aperts = cpl.drs.Apertures.extract_window(
@@ -576,13 +563,10 @@ class TestApertures:
   5  361.0  317.5     361.0     317.4    360    317    361    318     12   0.89   0.26   0.61   0.66   0.20     7.27
   6  330.0  377.0     330.1     377.1    331    378    330    377      9   0.98   0.40   0.63   0.62   0.18     5.68
 """
-        img_path = (
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/apertures_test_image.fits"
-        )
+        img_path = os.path.dirname(os.path.realpath(__file__)) + "/test_images/apertures_test_image.fits"
         cmd = "import cpl; "
         cmd += """IMAGESZ2 = 512 ; """
-        cmd += """imd = cpl.core.Image.load('{}'); """.format(img_path)
+        cmd += f"""imd = cpl.core.Image.load('{img_path}'); """
         cmd += """sigmas = cpl.core.Vector([5, 2, 1, 0.5]); """
         cmd += """aperts = cpl.drs.Apertures.extract_window(imd, sigmas, (int(IMAGESZ2 / 4), int(IMAGESZ2 / 4), int(3 * IMAGESZ2 / 4), int(3 * IMAGESZ2 / 4))); """
         cmd += """aperts.Apertures.dump() """

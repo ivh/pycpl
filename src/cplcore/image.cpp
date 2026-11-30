@@ -176,8 +176,7 @@ ImageBase::get_complex(size y, size x) const
   return {complexd_to_cpp(pixel)};
 }
 
-std::optional<
-    std::variant<double, int, float, std::complex<float>, std::complex<double>>>
+std::optional<pixel_value>
 ImageBase::get_either(size y, size x) const
 {
   if (is_complex()) {
@@ -266,10 +265,7 @@ ImageBase::set_complex(size y, size x, std::complex<double> value)
 }
 
 void
-ImageBase::set_either(
-    size y, size x,
-    std::variant<double, int, float, std::complex<float>, std::complex<double>>
-        value)
+ImageBase::set_either(size y, size x, pixel_value value)
 {
   if (double* dvalue = std::get_if<double>(&value)) {
     if (get_type() & CPL_TYPE_COMPLEX) {

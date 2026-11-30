@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -16,8 +16,8 @@
 
 import subprocess
 
-from astropy.io import fits
 import pytest
+from astropy.io import fits
 
 try:
     from tests.utilities.regtests import get_sofs, sof_recipe_name
@@ -44,20 +44,17 @@ sofs = get_sofs()
 
 @pytest.fixture(scope="module")
 def rex_out_path(tmp_path_factory):
-    rex_out = tmp_path_factory.mktemp("validation")
-    return rex_out
+    return tmp_path_factory.mktemp("validation")
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def rex_run(request, rex_out_path):
     def _rex_run(sof, rex_exe):
         recipe_name = sof_recipe_name(sof)
         rex_sof_path = rex_out_path / sof.stem / rex_exe.stem
         rex_sof_path.mkdir(parents=True, exist_ok=True)
 
-        rex_process = subprocess.Popen(
-            [rex_exe, recipe_name, str(sof)], cwd=rex_sof_path
-        )
+        rex_process = subprocess.Popen([rex_exe, recipe_name, str(sof)], cwd=rex_sof_path)
 
         def kill_rex():
             # Kills pyesorex process if it's still running.
@@ -79,14 +76,10 @@ def test(sof, rex_run):
     pyesorex_sof_path, pyesorex_process = rex_run(sof, pyesorex_exe)
     # Wait (if necessary) for esorex to finish, check it didn't return an error.
     return_code = esorex_process.wait(timeout=TIMEOUT)
-    assert (
-        return_code == 0
-    ), f"EsoRex error, Recipe:{sof_recipe_name(sof)} Sof file:{sof} Error:{return_code}:"
+    assert return_code == 0, f"EsoRex error, Recipe:{sof_recipe_name(sof)} Sof file:{sof} Error:{return_code}:"
     # Do the same for pyesorex.
     return_code = pyesorex_process.wait(timeout=TIMEOUT)
-    assert (
-        return_code == 0
-    ), f"PyEsoRex error, Recipe:{sof_recipe_name(sof)} Sof file:{sof} Error:{return_code}:"
+    assert return_code == 0, f"PyEsoRex error, Recipe:{sof_recipe_name(sof)} Sof file:{sof} Error:{return_code}:"
 
     # Ensure that pycpl creates all files that esorex does
     # {set} comparison doesn't care about order
@@ -104,6 +97,4 @@ def test(sof, rex_run):
             str(pyesorex_fits_path),
             ignore_keywords=["*"],
         )  # ignore all keywords such as date
-        assert (
-            fits_diff.identical
-        ), f"\n{sof.stem}\n{fits_diff.report()}"  # Report differences
+        assert fits_diff.identical, f"\n{sof.stem}\n{fits_diff.report()}"  # Report differences

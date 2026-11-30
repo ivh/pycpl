@@ -139,8 +139,8 @@ bind_errors(py::module& m)
           },
           [](py::tuple t) -> cpl::core::ErrorFrame {
             return cpl::core::ErrorFrame(
-                static_cast<cpl_error_code>(t[1].cast<int>()),
-                t[0].cast<std::string>(), t[2].cast<std::string>(),
+                static_cast<cpl_error_code>(t[0].cast<int>()),
+                t[1].cast<std::string>(), t[2].cast<std::string>(),
                 t[3].cast<unsigned>(), t[4].cast<std::string>());
           }))
       .def("error_class", &python_class_for_cpl);
@@ -254,6 +254,12 @@ py::object
 python_class_for_cpl(const cpl::core::ErrorFrame& cpl)
 {
   return python_error_classes.find(cpl.get_code())->second;
+}
+
+void
+release_python_error_classes()
+{
+  python_error_classes.clear();
 }
 
 void

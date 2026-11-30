@@ -297,6 +297,9 @@ pyhdrl_wcs_to_propertylist(const cpl_wcs* wcs, cpl_propertylist* header,
 // Numpy type conversions
 std::optional<cpl_type> pycpl_numpy_type_to_cpl(py::object numpy_dtype);
 
+// Clear this thread's NumPy dtype cache before interpreter shutdown (PIPE-13187).
+void release_numpy_type_cache();
+
 }  // namespace core
 }  // namespace hdrl
 

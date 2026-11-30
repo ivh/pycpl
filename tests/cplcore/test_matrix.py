@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -16,18 +16,16 @@
 
 import copy
 import math
+import subprocess
 
 import numpy as np
 import pytest
-import subprocess
-
 from cpl import core as cplcore
-
 
 # fixtures based off matrices in cpl_matrix-test.c
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def cpl_matrix_fill_illcond():
     def _cpl_matrix_fill_illcond(size):
         matrix = cplcore.Matrix.zeros(size, size)
@@ -45,7 +43,7 @@ def cpl_matrix_fill_illcond():
     return _cpl_matrix_fill_illcond
 
 
-@pytest.fixture(scope="function")
+@pytest.fixture
 def cpl_matrix_get_2norm_1():
     def _cpl_matrix_get_2norm_1(matrix):
         norm = 0
@@ -87,10 +85,9 @@ class TestMatrix:
         assert img[1][1] == -12
 
     def test_constructor_int_from_ndarray_2d(self):
-        import numpy
-        from numpy import array as np_array
+        import numpy as np
 
-        list_2d = np_array([[5, 6], [19, -12], [4.65, -99]], numpy.intc)
+        list_2d = np.array([[5, 6], [19, -12], [4.65, -99]], np.intc)
         img = cplcore.Matrix(list_2d)
 
         assert img.shape == list_2d.shape
@@ -190,7 +187,7 @@ class TestMatrix:
         img1 = cplcore.Matrix(orig_list, 3)
 
         img1.fill(5)
-        assert all((img1[y][x] == 5 for x in range(3) for y in range(3)))
+        assert all(img1[y][x] == 5 for x in range(3) for y in range(3))
         assert img1.shape == (3, 3)
 
     def test_fill_row(self):
@@ -198,10 +195,8 @@ class TestMatrix:
         img1 = cplcore.Matrix(orig_list, 3)
 
         img1.fill_row(5, 1)
-        assert all(
-            (img1[y][x] == orig_list[y * 3 + x] for x in range(3) for y in [0, 2])
-        )
-        assert all((img1[1][x] == 5 for x in range(3)))
+        assert all(img1[y][x] == orig_list[y * 3 + x] for x in range(3) for y in [0, 2])
+        assert all(img1[1][x] == 5 for x in range(3))
         assert img1.shape == (3, 3)
 
     def test_fill_column(self):
@@ -209,10 +204,8 @@ class TestMatrix:
         img1 = cplcore.Matrix(orig_list, 3)
 
         img1.fill_column(5, 1)
-        assert all(
-            (img1[y][x] == orig_list[y * 3 + x] for x in [0, 2] for y in range(3))
-        )
-        assert all((img1[y][1] == 5 for y in range(3)))
+        assert all(img1[y][x] == orig_list[y * 3 + x] for x in [0, 2] for y in range(3))
+        assert all(img1[y][1] == 5 for y in range(3))
         assert img1.shape == (3, 3)
 
     def test_fill_row_badindex(self):
@@ -239,11 +232,7 @@ class TestMatrix:
 
         img1.fill_diagonal(5, 1)
         assert all(
-            (
-                img1[y][x] == 5 if x - 1 == y else img1[y][x] == orig_list[y * 3 + x]
-                for x in range(3)
-                for y in range(3)
-            )
+            img1[y][x] == 5 if x - 1 == y else img1[y][x] == orig_list[y * 3 + x] for x in range(3) for y in range(3)
         )
         assert img1.shape == (3, 3)
 
@@ -279,15 +268,9 @@ class TestMatrix:
 
         img1.fill_window(12094.29012, 1, 1, 2, 2)
         assert all(
-            (
-                (
-                    img1[y][x] == 12094.29012
-                    if x in range(1, 3) and y in range(1, 3)
-                    else img1[y][x] == orig_list[y * 5 + x]
-                )
-                for x in range(5)
-                for y in range(5)
-            )
+            (img1[y][x] == 12094.29012 if x in range(1, 3) and y in range(1, 3) else img1[y][x] == orig_list[y * 5 + x])
+            for x in range(5)
+            for y in range(5)
         )
         assert img1.shape == (5, 5)
 
@@ -325,9 +308,7 @@ class TestMatrix:
         assert all(())
 
     def test_solve_lu(self):
-        original = cplcore.Matrix(
-            [15, 3, 2, 12, 9, 5, 11, 2, 2, 10, 13, 11, 13, 5, 4, 10], 4
-        )
+        original = cplcore.Matrix([15, 3, 2, 12, 9, 5, 11, 2, 2, 10, 13, 11, 13, 5, 4, 10], 4)
         rhs = cplcore.Matrix([1, 12, 7, 8, 5, 14, 3, 3, 14, 8, 1, 4, 10, 12, 3, 4], 4)
         perms, even = original.decomp_lu()
         dupe = copy.deepcopy(original)
@@ -359,7 +340,7 @@ class TestMatrix:
         )
 
     @pytest.mark.parametrize(
-        "size, residual_true, error_true",
+        ("size", "residual_true", "error_true"),
         [(10, 3.39116, 0.000680453), (11, 2.54951, 0.0573571), (12, 5.83095, 1.68382)],
     )
     def test_solve_1(
@@ -403,9 +384,7 @@ class TestMatrix:
         ]
         mat = cplcore.Matrix(data)
         for mat_row, real_row in zip(mat, data):
-            assert np.array_equal(
-                mat_row, real_row
-            )  # Test numpy support for individual rows
+            assert np.array_equal(mat_row, real_row)  # Test numpy support for individual rows
             for mat_val, real_val in zip(mat_row, real_row):
                 assert mat_val == real_val
 
@@ -434,7 +413,7 @@ class TestMatrix:
 """
         mat.dump(filename=str(filename))
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         assert contents == outp

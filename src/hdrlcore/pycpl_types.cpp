@@ -19,8 +19,10 @@
 
 #include "hdrlcore/pycpl_types.hpp"
 
+#include <array>
 #include <optional>
 #include <ostream>
+#include <utility>
 
 #include <cpl_imagelist.h>
 #include <cpl_imagelist_io.h>
@@ -395,20 +397,37 @@ init_numpy_type_conversions()
       elem("complex128", CPL_TYPE_DOUBLE_COMPLEX),
   };
 }
+
+// Optional so the cache can be dropped while the interpreter is still alive
+// (PIPE-13187). Rebuilt on the next call if needed.
+thread_local std::optional<std::array<std::pair<py::object, cpl_type>, 18>>
+    numpy_conversions;
+
+std::array<std::pair<py::object, cpl_type>, 18>&
+numpy_type_conversions()
+{
+  if (!numpy_conversions) {
+    numpy_conversions = init_numpy_type_conversions();
+  }
+  return *numpy_conversions;
+}
 }  // namespace
 
 std::optional<cpl_type>
 pycpl_numpy_type_to_cpl(py::object numpy_dtype)
 {
-  const static thread_local std::array<std::pair<py::object, cpl_type>, 18>
-      conversions = init_numpy_type_conversions();
-
-  for (auto objtotype : conversions) {
+  for (auto objtotype : numpy_type_conversions()) {
     if (objtotype.first.equal(numpy_dtype)) {
       return {objtotype.second};
     }
   }
   return {};
+}
+
+void
+release_numpy_type_cache()
+{
+  numpy_conversions.reset();
 }
 
 }  // namespace core

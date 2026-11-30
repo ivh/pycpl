@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -16,11 +16,10 @@
 
 import copy
 
-import numpy as np
-import pytest
-
 import cpl.core
 import cpl.drs
+import numpy as np
+import pytest
 
 CPL_WLCALIB_SPC_SIZE = 100
 
@@ -51,12 +50,8 @@ def slitmodel_instance(request):
         0.75 * CPL_WLCALIB_SPC_SIZE,
         0.82 * CPL_WLCALIB_SPC_SIZE,
     ]
-    lines = cpl.core.Bivector(
-        ([dtrue.eval_1d(pos)[0] for pos in linepos], [1.0, 1.0, 2.0, 3.0, 4.0])
-    )
-    return cpl.drs.wlcalib.SlitModel(
-        lines, 4.0, 3.0, CPL_WLCALIB_SPC_SIZE, threshold=5.0
-    )
+    lines = cpl.core.Bivector(([dtrue.eval_1d(pos)[0] for pos in linepos], [1.0, 1.0, 2.0, 3.0, 4.0]))
+    return cpl.drs.wlcalib.SlitModel(lines, 4.0, 3.0, CPL_WLCALIB_SPC_SIZE, threshold=5.0)
 
 
 class TestWlcalib:
@@ -109,5 +104,5 @@ class TestWlcalib:
 
         assert best_1d.xcmax == best_1d.xcorrs.max()
         assert best_1d.xcmax <= 1.0
-        assert 0.98 <= best_1d.xcmax
+        assert best_1d.xcmax >= 0.98
         assert best_1d.result.compare(dtrue, 0.1) == 0

@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -21,11 +21,11 @@ from the GIRAFFE regression tests. They will be skipped if the REGTEST environme
 (which should point to the location of the regression test data) is not set, or if either
 EsoRex or PyEsoRex cannot be found.
 """
+
 import os
 
-import pytest
-
 import cpl.ui as cplui
+import pytest
 
 try:
     from tests.utilities.regtests import get_sofs, sof_recipe_name
@@ -39,8 +39,7 @@ sofs = get_sofs()
 
 @pytest.fixture(scope="module")
 def test_recipe_param_path(tmp_path_factory):
-    test_path = tmp_path_factory.mktemp("test_recipe_param")
-    return test_path
+    return tmp_path_factory.mktemp("test_recipe_param")
 
 
 def test_recipe_param_effect(test_recipe_param_path):

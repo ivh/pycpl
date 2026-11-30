@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,11 +14,11 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import cpl
-import pytest
 import os
+
+import cpl
 import numpy as np
-import random
+import pytest
 
 IMAGESZ = 256
 off_y_values = [0.0, 13.5, 3.5, 8.5, 32.5, 22.5, 18.5, -56.5, 3.5, 10.5]
@@ -50,14 +50,12 @@ def imagelist_shifted():
         shift_x = cpl.core.Polynomial(2)
         shift_y = cpl.core.Polynomial(2)
         assert len(imlist) == 1
-        assert 1 <= napp
+        assert napp >= 1
         # Identity transforms
         shift_x.set_coeff(ishift_x, 1.0)
         shift_y.set_coeff(ishift_y, 1.0)
         # Resampling profile
-        xyprofile = cpl.core.Vector.kernel_profile(
-            cpl.core.Kernel.DEFAULT, xyradius, 2001
-        )
+        xyprofile = cpl.core.Vector.kernel_profile(cpl.core.Kernel.DEFAULT, xyradius, 2001)
         # Append images to image set
         for i in range(1, napp + 1):
             copy = cpl.core.Image.zeros(nx, ny, imtype)
@@ -65,19 +63,14 @@ def imagelist_shifted():
             shift_x.set_coeff(ishift_0, dx[i])
             shift_y.set_coeff(ishift_0, dy[i])
 
-            copy = img.warp_polynomial(
-                shift_x, shift_y, xyprofile, xyradius, xyprofile, xyradius
-            )
+            copy = img.warp_polynomial(shift_x, shift_y, xyprofile, xyradius, xyprofile, xyradius)
             imlist.append(copy)
         assert len(imlist) == napp + 1
 
     # iset object modified by end of function
     iset = cpl.core.ImageList()
     iset.append(
-        cpl.core.Image.load(
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/geom_img_test_image.fits"
-        )
+        cpl.core.Image.load(os.path.dirname(os.path.realpath(__file__)) + "/test_images/geom_img_test_image.fits")
     )
     _cpl_imagelist_fill_shifted(iset, NFRAMES - 1, off_x_values, off_y_values)
 
@@ -115,9 +108,7 @@ class TestGeometric:
         iset = cpl.core.ImageList([img])
 
         # Shift and add single image with different combine methods
-        res = cpl.drs.geometric_transforms.offset_saa(
-            iset, offs, cpl.core.Kernel.DEFAULT, 0, 0, combine
-        )
+        res = cpl.drs.geometric_transforms.offset_saa(iset, offs, cpl.core.Kernel.DEFAULT, 0, 0, combine)
         contribution = res.contribution
         combined = res.combined
         assert contribution.type == cpl.core.Type.INT
@@ -141,38 +132,39 @@ class TestGeometric:
         ],
     )
     def test_offset_saa_kernels(self, kernel):
+        # Mirror cpl_geom_img_offset_saa_one(). Fixed offsets avoid Kernel.NEAREST
+        # half-pixel phases where CPL's weight sum is zero and yields NaNs.
         nz = 2 + 10  # const int nz = 2 + NFRAMES;
+        rejmin = nz // 5
+        rejmax = nz // 4
+        expected_combined = (nz - rejmin - rejmax + 1) / 2.0
+        expected_contrib = nz - rejmin - rejmax
         imglist = cpl.core.ImageList()
         offset = cpl.core.Bivector.zeros(nz)
         for iz in range(nz):
             img = cpl.core.Image.zeros(IMAGESZ, IMAGESZ, cpl.core.Type.FLOAT)
-            img.add_scalar(float(nz - iz - nz / 5))
+            # C uses integer division inside (nz - iz - nz / 5) before cast
+            img.add_scalar(float(nz - iz - rejmin))
             imglist.append(img)
-            offset.x[iz] = random.random() if iz != 0 else 0.0
-            offset.y[iz] = random.random() if iz != 0 else 0.0
+            offset.x[iz] = 0.1 if iz != 0 else 0.0
+            offset.y[iz] = 0.2 if iz != 0 else 0.0
         res = cpl.drs.geometric_transforms.offset_saa(
             imglist,
             offset,
             kernel,
-            int(nz / 5),
-            int(nz / 4),
+            rejmin,
+            rejmax,
             cpl.drs.geometric_transforms.Combine.INTERSECT,
         )
 
-        # So the CPL test files compares the values as integers (even though its comparing doubles),
-        # and how that conversion works in C is just round to 0 decimal places
-        assert (nz - nz / 5 - nz / 4 + 1) / 2.0 == pytest.approx(
-            res.combined.get_max(), 0.5
-        )
-        assert nz - nz / 5 - nz / 4 == pytest.approx(res.contribution.get_max(), 0.5)
+        assert res.combined.get_max() == pytest.approx(expected_combined, abs=0.5)
+        assert res.contribution.get_max() == pytest.approx(expected_contrib, abs=0.5)
 
         central0 = res.combined.extract((2, 2, IMAGESZ - 3, IMAGESZ - 3))
         central1 = res.contribution.extract((2, 2, IMAGESZ - 3, IMAGESZ - 3))
 
-        assert (nz - nz / 5 - nz / 4 + 1) / 2.0 == pytest.approx(
-            central0.get_min(), 0.5
-        )
-        assert nz - nz / 5 - nz / 4 == pytest.approx(central1.get_min(), 0.5)
+        assert central0.get_min() == pytest.approx(expected_combined, abs=0.5)
+        assert central1.get_min() == pytest.approx(expected_contrib, abs=0.5)
 
     def test_offset_fine_aperts(self, imagelist_shifted):
         MAX_SHIFT_ERROR2 = 0.1
@@ -183,7 +175,7 @@ class TestGeometric:
         # get some cross-correlation apertures
         aperts, pisigma = cpl.drs.Apertures.extract(imagelist_shifted[0], sigmas)
         naperts = len(aperts)
-        assert 4 == naperts
+        assert naperts == 4
         assert sigmas[pisigma] == 5
         aperts_pos = cpl.core.Bivector.zeros(naperts)
         for i in range(naperts):
@@ -218,7 +210,7 @@ class TestGeometric:
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
         aperts, pisigma = cpl.drs.Apertures.extract(imagelist_shifted[0], sigmas)
         naperts = len(aperts)
-        assert 4 == naperts
+        assert naperts == 4
         assert sigmas[pisigma] == 5
         aperts_pos = cpl.core.Bivector.zeros(naperts)
         for i in range(naperts):
@@ -235,9 +227,7 @@ class TestGeometric:
         rejmax = 1
         # cpl_geom_img_offset_combine() is just a wrapper around cpl_geom_img_offset_saa(), so
         # just ensure the equivalent call returns the same result
-        res_combine = cpl.drs.geometric_transforms.offset_combine(
-            imagelist_shifted, offs_ref, 1, 1, geom, False
-        )
+        res_combine = cpl.drs.geometric_transforms.offset_combine(imagelist_shifted, offs_ref, 1, 1, geom, False)
         # shift and add
         res_saa = cpl.drs.geometric_transforms.offset_saa(
             imagelist_shifted, offs_ref, cpl.core.Kernel.DEFAULT, rejmin, rejmax, geom
@@ -266,7 +256,7 @@ class TestGeometric:
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
         aperts, pisigma = cpl.drs.Apertures.extract(imagelist_shifted[0], sigmas)
         naperts = len(aperts)
-        assert 4 == naperts
+        assert naperts == 4
         assert sigmas[pisigma] == 5
         aperts_pos = cpl.core.Bivector.zeros(naperts)
         for i in range(naperts):
@@ -283,15 +273,15 @@ class TestGeometric:
         if res.contribution.get_min() == 0:
             assert res.combined.count_rejected() > 0
         else:
-            assert 1 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 1
             assert res.combined.count_rejected() == 0
         assert res.combined.shape == res.contribution.shape
 
         if geom == cpl.drs.geometric_transforms.Combine.INTERSECT:
             assert res.contribution.get_max() == maximg
-            assert 1 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 1
         else:
-            assert 0 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 0
             assert res.contribution.get_max() <= maximg
 
     # Use all possible pairs of combine modes and kernels
@@ -316,9 +306,7 @@ class TestGeometric:
             cpl.core.Kernel.HANN,
         ],
     )
-    def test_offset_saa_combine_modes_and_kernels_nobad(
-        self, geom, kernel, imagelist_shifted
-    ):
+    def test_offset_saa_combine_modes_and_kernels_nobad(self, geom, kernel, imagelist_shifted):
         # Shift and add without bad pixels
         for image in imagelist_shifted:
             image.accept_all()
@@ -334,7 +322,7 @@ class TestGeometric:
         sigmas = cpl.core.Vector([5, 2, 1, 0.5])
         aperts, pisigma = cpl.drs.Apertures.extract(imagelist_shifted[0], sigmas)
         naperts = len(aperts)
-        assert 4 == naperts
+        assert naperts == 4
         assert sigmas[pisigma] == 5
         aperts_pos = cpl.core.Bivector.zeros(naperts)
         for i in range(naperts):
@@ -344,22 +332,20 @@ class TestGeometric:
             imagelist_shifted, offs_est, aperts_pos, 15, 15, 15, 15
         )
 
-        res = cpl.drs.geometric_transforms.offset_saa(
-            imagelist_shifted, offs_ref, kernel, rejmin, rejmax, geom
-        )
+        res = cpl.drs.geometric_transforms.offset_saa(imagelist_shifted, offs_ref, kernel, rejmin, rejmax, geom)
         assert res.contribution.type == cpl.core.Type.INT
         if res.contribution.get_min() == 0:
             assert res.combined.count_rejected() > 0
         else:
-            assert 1 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 1
             assert res.combined.count_rejected() == 0
         assert res.combined.shape == res.contribution.shape
 
         if geom == cpl.drs.geometric_transforms.Combine.INTERSECT:
             assert res.contribution.get_max() == maximg
-            assert 1 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 1
         else:
-            assert 0 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 0
             assert res.contribution.get_max() <= maximg
 
     # Shift and add of two uniform images, no offsets
@@ -385,22 +371,15 @@ class TestGeometric:
             cpl.core.Kernel.HANN,
         ],
     )
-    def test_offset_saa_combine_modes_and_kernels_uniform(
-        self, geom, kernel, imagelist_shifted
-    ):
+    def test_offset_saa_combine_modes_and_kernels_uniform(self, geom, kernel, imagelist_shifted):
         # Shift and add without the bad pixels
-        img = cpl.core.Image.load(
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/geom_img_test_image.fits"
-        )
+        img = cpl.core.Image.load(os.path.dirname(os.path.realpath(__file__)) + "/test_images/geom_img_test_image.fits")
         img.threshold(1.0, 1.0, 1.0, 1.0)
         img.accept_all()
         img2 = img.duplicate()
         iset = cpl.core.ImageList([img, img2])
         offs_ref = cpl.core.Bivector(([0, 0], [0, 0]))
-        res = cpl.drs.geometric_transforms.offset_saa(
-            iset, offs_ref, kernel, 0, 0, geom
-        )
+        res = cpl.drs.geometric_transforms.offset_saa(iset, offs_ref, kernel, 0, 0, geom)
 
         assert res.combined.shape == (IMAGESZ, IMAGESZ)
         assert res.combined.shape == res.contribution.shape
@@ -408,14 +387,12 @@ class TestGeometric:
         if res.contribution.get_min() == 0:
             assert res.combined.count_rejected() > 0
         else:
-            assert 1 <= res.contribution.get_min()
+            assert res.contribution.get_min() >= 1
             assert res.combined.count_rejected() == 0
 
         assert res.contribution.get_max() == 2
 
-        assert (
-            1 if geom == cpl.drs.geometric_transforms.Combine.INTERSECT else 0
-        ) <= res.contribution.get_min()
+        assert (1 if geom == cpl.drs.geometric_transforms.Combine.INTERSECT else 0) <= res.contribution.get_min()
         # Resampling introduces noise at the edge, so only compare the centres
 
         res_central = res.combined.extract((2, 2, IMAGESZ - 3, IMAGESZ - 3))
@@ -444,15 +421,10 @@ class TestGeometric:
             cpl.core.Kernel.HANN,
         ],
     )
-    def test_offset_saa_combine_modes_and_kernels_x_shift(
-        self, geom, kernel, imagelist_shifted
-    ):
+    def test_offset_saa_combine_modes_and_kernels_x_shift(self, geom, kernel, imagelist_shifted):
         MAX_SHIFT_ERROR1 = 15
         # Shift and add without the bad pixels
-        img = cpl.core.Image.load(
-            os.path.dirname(os.path.realpath(__file__))
-            + "/test_images/geom_img_test_image.fits"
-        )
+        img = cpl.core.Image.load(os.path.dirname(os.path.realpath(__file__)) + "/test_images/geom_img_test_image.fits")
         img.threshold(1.0, 1.0, 1.0, 1.0)
         img.accept_all()
         img2 = img.duplicate()
@@ -461,9 +433,7 @@ class TestGeometric:
 
         iset = cpl.core.ImageList([img, img2])
         offs_ref = cpl.core.Bivector(([0, 15], [0, 0]))
-        res = cpl.drs.geometric_transforms.offset_saa(
-            iset, offs_ref, kernel, 0, 0, geom
-        )
+        res = cpl.drs.geometric_transforms.offset_saa(iset, offs_ref, kernel, 0, 0, geom)
 
         assert res.contribution.get_max() == 2
 

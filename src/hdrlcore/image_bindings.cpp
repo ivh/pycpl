@@ -16,7 +16,6 @@
 
 #include "hdrlcore/image_bindings.hpp"
 
-#include <pybind11/numpy.h>
 #include <pybind11/stl.h>
 
 #include "dump_handler.hpp"
@@ -31,11 +30,65 @@
 
 namespace py = pybind11;
 
+namespace
+{
+
+/*
+ * Python calls Image.__getitem__ with one object for every subscript
+ * expression.  A row proxy lets Image use the same two-level indexing API as
+ * cpl.core.Image: image[y][x].  Keeping a shared_ptr here also makes a row
+ * safe to retain after the Python name for its parent Image has gone away.
+ */
+class ImageRow
+{
+ public:
+  ImageRow(std::shared_ptr<hdrl::core::Image> image, py::ssize_t ypos)
+      : m_image(std::move(image)),
+        m_ypos(normalize_index(ypos, m_image->get_height(), "row"))
+  {
+  }
+
+  hdrl::core::Value get_item(py::ssize_t xpos) const
+  {
+    return m_image->get_pixel(
+        m_ypos, normalize_index(xpos, m_image->get_width(), "column"));
+  }
+
+  void set_item(py::ssize_t xpos, hdrl::core::Value value)
+  {
+    m_image->set_pixel(
+        m_ypos, normalize_index(xpos, m_image->get_width(), "column"), value);
+  }
+
+ private:
+  static cpl_size
+  normalize_index(py::ssize_t index, int length, const char* axis)
+  {
+    if (index < 0) {
+      index += length;
+    }
+    if (index < 0 || index >= length) {
+      throw py::index_error(std::string("Image ") + axis +
+                            " index out of range");
+    }
+    return static_cast<cpl_size>(index);
+  }
+
+  std::shared_ptr<hdrl::core::Image> m_image;
+  cpl_size m_ypos;
+};
+
+}  // namespace
+
 void
 bind_hdrl_image(py::module& m)
 {
   py::class_<hdrl::core::Image, std::shared_ptr<hdrl::core::Image>> image_class(
       m, "Image", py::buffer_protocol());
+  py::class_<ImageRow>(m, "ImageRow")
+      .def("__getitem__", &ImageRow::get_item, py::arg("xpos"))
+      .def("__setitem__", &ImageRow::set_item, py::arg("xpos"),
+           py::arg("value"));
 
   image_class.doc() = R"docstring(
       A hdrl.core.Image is a HDRL image (a two-dimensional array
@@ -56,11 +109,18 @@ bind_hdrl_image(py::module& m)
 
       Notes
       -----
-      A new empty hdrl.core.Image of width x height dimension can be created using hdrl.core.Image.zeros
+      Construction copies both input images. Later changes to ``data`` or
+      ``error`` do not affect this object. The bad-pixel mask on ``error`` is
+      ignored; the mask on ``data`` becomes this image's mask.
+
+      A new empty hdrl.core.Image of width x height dimension can be created using hdrl.core.Image.zeros.
+      There is no Image.load: load FITS with cpl.core.Image.load (or related PyCPL I/O), then pass the
+      data and error planes to the hdrl.core.Image constructor.
 
       See Also
       --------
       hdrl.core.Image.zeros : Create a new zeros filled hdrl.core.Image of width x height dimensions.
+      cpl.core.Image.load : Load a FITS image in PyCPL.
 
       )docstring";
 
@@ -81,6 +141,18 @@ bind_hdrl_image(py::module& m)
       .def_property_readonly(
           "size", &hdrl::core::Image::get_size,
           "int : Total number of pixels in the image (width*height)")
+      .def(
+          "__array__",
+          [](hdrl::core::Image&, py::args, py::kwargs) {
+            throw py::type_error(
+                "Cannot convert hdrl.core.Image directly to a NumPy array; "
+                "use np.asarray(image.image) to convert its data plane");
+          },
+          R"pydoc(
+      Raise TypeError because an HDRL image contains data, errors, and a mask.
+
+      Convert an explicit plane, such as ``np.asarray(image.image)``, instead.
+      )pydoc")
 
       .def(
           "extract",
@@ -206,29 +278,11 @@ bind_hdrl_image(py::module& m)
 
       .def(
           "__getitem__",
-          [](hdrl::core::Image& self, cpl_size ypos, cpl_size xpos) {
-            if (ypos > self.get_height() || ypos < 0) {
-              throw py::index_error("Image height index out of range");
-            }
-            if (xpos > self.get_width() || xpos < 0) {
-              throw py::index_error("Image width index out of range");
-            }
-            return self.get_pixel(ypos, xpos);
+          [](std::shared_ptr<hdrl::core::Image> self, py::ssize_t ypos) {
+            return ImageRow(std::move(self), ypos);
           },
-          py::arg("ypos"), py::arg("xpos"))
-      .def(
-          "__setitem__",
-          [](hdrl::core::Image& self, cpl_size ypos, cpl_size xpos,
-             hdrl::core::Value v) {
-            if (ypos > self.get_height() || ypos < 0) {
-              throw py::index_error("Image index out of range");
-            }
-            if (xpos > self.get_width() || xpos < 0) {
-              throw py::index_error("Image width index out of range");
-            }
-            return self.set_pixel(ypos, xpos, v);
-          },
-          py::arg("ypos"), py::arg("xpos"), py::arg("value"))
+          py::arg("ypos"),
+          R"pydoc(Return a live row proxy, so pixels are accessed as ``image[y][x]``.)pydoc")
       .def("__deepcopy__",
            [](hdrl::core::Image& self, py::dict /* unused */) {
              return self.duplicate();
@@ -693,7 +747,8 @@ bind_hdrl_image(py::module& m)
 
       See Also
       --------
-      hdrl.core.Image.accept_all :  Returns the number of rejected pixels.
+      hdrl.core.Image.accept_all : Marks all pixels as good.
+      hdrl.core.Image.count_rejected : Returns the number of rejected pixels.
        )pydoc")
 
       .def(
@@ -793,11 +848,12 @@ bind_hdrl_image(py::module& m)
       )pydoc")
       .def("accept_all", &hdrl::core::Image::accept_all,
            R"pydoc(
-            Returns the number of rejected pixels.
-      
+      Marks all pixels as good.
+
       See Also
       --------
-      hdrl.core.Image.accept : Marks pixel as good.
+      hdrl.core.Image.accept : Marks a single pixel as good.
+      hdrl.core.Image.count_rejected : Returns the number of rejected pixels.
       )pydoc")
       /*
       .def_static("check", [](hdrl::core::pycpl_image i){

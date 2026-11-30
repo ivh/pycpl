@@ -24,19 +24,15 @@ Every patch must have a ticket filed with ESO first; the reproducer lives in
 
 | patch | fixes | reproducer |
 |---|---|---|
-| `0001-cpldrs-detector-zone-def-lifetime.patch` | `get_noise_window`/`get_bias_window` hand CPL a pointer to a block-scoped array, so `zone_def` never arrives and every window raises `IllegalInputError` from inside CPL. Undefined behaviour: another build may instead silently measure the wrong region. | `eso-bugs/7_cpl_detector_zone_def_dangling.py` |
-| `0002-hdrlcore-value-picklable.patch` | The `Value` namedtuple returned by every HDRL statistic is built fresh per call with `__module__ == "__main__"`, so it cannot be pickled and cannot be returned from a worker process. | `eso-bugs/3_hdrl_value_unpicklable.py` |
-| `0003-hdrlcore-imagelist-getitem-index.patch` | `hdrl.core.ImageList.__getitem__` rejects negative indices instead of wrapping, and bounds with `>` instead of `>=`. Its own `__setitem__`/`__delitem__` already bound correctly, and `cpl.core.ImageList` already wraps. | `eso-bugs/4_hdrl_imagelist_indexing.py` |
 | `0004-cplcore-polynomial-fit-sampsym-buffer.patch` | `Polynomial.fit` releases a `new cpl_boolean[]` array with plain `delete` (undefined behaviour), and leaks it on the three throw paths in between. | `eso-bugs/8_cpl_polynomial_fit_leak.py` |
 | `0005-cplcore-vector-wrap-allocator.patch` | `Vector(sequence)` hands a `new double[]` buffer to `cpl_vector_wrap`, but `~Vector` calls `cpl_vector_delete`, which releases it with `cpl_free()`. Mismatched allocator, and a leak whenever the wrap fails. | `eso-bugs/9_cpl_vector_wrap_allocator.md` |
 | `0006-cpldrs-detector-noise-ring-buffer.patch` | `get_noise_ring` leaks its `new double[4]` whenever the CPL call fails, since the `delete[]` follows the throwing call. | `eso-bugs/7_...` (noted in the same report) |
-| `0007-hdrlcore-image-subscript.patch` | `hdrl.core.Image.__getitem__`/`__setitem__` are bound with two positional arguments, which the subscript protocol can never reach, so the class has no working item access. Rebound on a tuple index, which is the only reading of a two-index dunder. | `eso-bugs/1_hdrl_image_subscript.py` |
-| `0008-hdrlcore-image-array-refuse.patch` | `np.asarray(hdrl_image)` silently yields a 0-d `dtype=object` array. Refuses the conversion instead, pointing at `.image`/`.error`. Deliberately does *not* implement a real `__array__`: choosing which plane that returns is upstream's call, and guessing it would let code here disagree silently with ESO's build. | `eso-bugs/5_hdrl_image_asarray_silent.py` |
-| `0009-cplcore-image-from-array-memcpy.patch` | `Image(ndarray)` guards its memcpy with "all strides == 1", but strides are in bytes, so every array is copied pixel by pixel through the Python iterator (140 ms for 2k × 2k instead of < 1 ms). Also `Image(complex ndarray)` raises `InvalidTypeError` because the `Zf`/`Zd` format codes are unknown. The memcpy is taken only for exact `ndarray`s of an image pixel type, made C-contiguous first; int64 arrays, subclasses (`MaskedArray`) and plain sequences stay on the element-wise path, whose results differ. Bit-identical to that path for every call that already succeeded. | `eso-bugs/12_cpl_image_from_array_slow.py` (PIPE-13172) |
 
-The three memory-management fixes change no observable behaviour at all — they
-remove undefined behaviour and leaks — so they sit outside the (a)/(b) split
-above and carry no divergence risk.
+These three change no observable behaviour at all — they remove undefined
+behaviour and leaks — so they sit outside the split above and carry no
+divergence risk. PyCPL 1.0.5 / PyHDRL 1.0.1 fixed the other six we carried
+(0001–0003, 0007–0009) upstream; they were deleted on that upgrade. ESO solved
+0007 differently: `hdrl.core.Image` is indexed `img[y][x]`, not `img[y, x]`.
 
 ## When a patch collides with an upstream test
 
@@ -58,8 +54,8 @@ directions above apply to it too:
   not the test. Fix the patch.
 
 Never delete or `skip` an upstream test to make a patch apply cleanly: a skipped test
-is a divergence nobody can see. As of PyHDRL 1.0.0 / PyCPL 1.0.4 no patch needs this —
-all 1170 + 330 tests pass with the nine patches applied.
+is a divergence nobody can see. As of PyHDRL 1.0.1 / PyCPL 1.0.5 no patch needs this —
+all 1196 + 346 tests pass with the three patches applied.
 
 ## Working with them
 

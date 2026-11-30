@@ -16,7 +16,6 @@
 
 #include "cplcore/image_bindings.hpp"
 
-#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <memory>
@@ -32,6 +31,7 @@
 
 #include "cplcore/coords.hpp"
 #include "cplcore/image.hpp"
+#include "cplcore/image_pixel_conversion.hpp"  // IWYU pragma: keep, avoid clangd false positive
 #include "cplcore/imagelist.hpp"
 #include "cplcore/mask.hpp"
 #include "cplcore/type_bindings.hpp"
@@ -43,8 +43,7 @@ namespace py = pybind11;
 
 using size = cpl::core::size;
 
-using generic_pixel =
-    std::variant<double, int, float, std::complex<float>, std::complex<double>>;
+using cpl::core::pixel_value;
 
 struct ImageRowAccessor
 {
@@ -64,6 +63,14 @@ struct ImageRowAccessor
 
 namespace
 {
+
+bool
+is_supported_image_type(cpl_type type)
+{
+  return type == CPL_TYPE_INT || type == CPL_TYPE_FLOAT ||
+         type == CPL_TYPE_DOUBLE || type == CPL_TYPE_FLOAT_COMPLEX ||
+         type == CPL_TYPE_DOUBLE_COMPLEX;
+}
 
 template <class TPixel>
 struct image_iter_setter
@@ -197,13 +204,12 @@ image_from_arr(py::iterable obj)
   if (
       // All padding/alignment is native c-style:
       cpl::pystruct_type_is_native(info.format) &&
-      // Type is a good CPL type:
-      inferred_type.has_value() && inferred_type != CPL_TYPE_STRING &&
-      std::all_of(info.strides.begin(), info.strides.end(),
-                  [](ssize_t stride) -> bool {
-                    // All strides are 1.
-                    return 1 == stride;
-                  })) {
+      // Type is a good CPL type: Only types supported directly by
+      // CPL images can use the raw copy. Other types, such as LONG,
+      // need the conversion in the fallback.
+      inferred_type.has_value() && is_supported_image_type(*inferred_type) &&
+      // The numpy storage is C-contiguous. pybind11 strides are in bytes.
+      (input_arr.flags() & py::array::c_style) != 0) {
     assert(info.itemsize ==
            static_cast<ssize_t>(cpl_type_get_sizeof(*inferred_type)));
     // The numpy storage exactly matches C-style storage
@@ -1034,7 +1040,7 @@ bind_image(py::module& m)
       .def(
           "get_pixels",
           [](std::shared_ptr<cpl::core::ImageBase>& self, size index,
-             size length) -> std::vector<std::optional<generic_pixel>> {
+             size length) -> std::vector<std::optional<pixel_value>> {
             /*
             Pixels must convert every individual pixel
             */
@@ -1046,7 +1052,7 @@ bind_image(py::module& m)
                   "get_pixels index or size is larger than this image, or is "
                   "negative");
             }
-            std::vector<std::optional<generic_pixel>> out_pixs;
+            std::vector<std::optional<pixel_value>> out_pixs;
             out_pixs.reserve(length);
 
             int width = self->get_width();
@@ -1085,7 +1091,7 @@ bind_image(py::module& m)
       .def(
           "set_pixels",
           [](std::shared_ptr<cpl::core::ImageBase>& self,
-             std::vector<std::optional<generic_pixel>> pixels,
+             std::vector<std::optional<pixel_value>> pixels,
              size index) -> void {
             size self_image_count = self->get_size();
             size input_pixels = pixels.size();
@@ -3333,7 +3339,7 @@ bind_image(py::module& m)
 
                for (size x = 0; x < width; ++x) {
                  auto compare_with = py_next_builtin(compare_row_with)
-                                         .cast<std::optional<generic_pixel>>();
+                                         .cast<std::optional<pixel_value>>();
 
                  if (self->get_either(y, x) != compare_with) {
                    row_equal = false;
@@ -3562,7 +3568,7 @@ bind_image(py::module& m)
   image_row
       .def("__contains__",
            [](ImageRowAccessor& self,
-              std::optional<generic_pixel> to_find) -> bool {
+              std::optional<pixel_value> to_find) -> bool {
              size width = self.image->get_width();
              for (size x = 0; x < width; ++x) {
                if (self.image->get_either(self.y, x) == to_find) {
@@ -3590,7 +3596,7 @@ bind_image(py::module& m)
            })
       .def("__setitem__",
            [](ImageRowAccessor& self, size index,
-              std::optional<generic_pixel> to_set) -> void {
+              std::optional<pixel_value> to_set) -> void {
              if (to_set.has_value()) {
                self.image->set_either(self.y, index, *to_set);
              } else {

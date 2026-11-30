@@ -319,6 +319,21 @@ bind_mask(py::module& m)
 
                     obj._mask= new_mask
                     return obj
+                
+                def __array_finalize__(self, obj):
+                    if obj is None:
+                        return
+                    _mask = getattr(obj, "_mask", None)
+                    if _mask is not None:
+                        self._mask = _mask
+                    else:
+                        _shape = getattr(obj, "shape", None)
+                        if _shape is not None and len(_shape) == 2:
+                            self._mask = _Mask1D(_shape[1], _shape[0])
+                        else:
+                            msg = f"Object of type{type(obj)} does not have an attibute '_mask' of a suitable shape"
+                            raise TypeError(msg)
+
                 def rotate(self, turns):
                     '''
                     Rotate this mask by a multiple of 90 degrees clockwise
@@ -344,7 +359,19 @@ bind_mask(py::module& m)
                     x increasing from left to right, y increasing from bottom to top.
                     '''
                     self._mask.rotate(turns)
-                    self.shape=(self._mask.height, self._mask.width)
+
+                    # FIXME: Needed for temporary work around to silence the DeprecationWarning
+                    #        due to the deprecation of direct assignments to the shape member in
+                    #        NumPy 2.5
+                    import warnings
+                    warnings.simplefilter("error", DeprecationWarning)
+
+                    try:
+                        self.shape = [self._mask.height, self._mask.width]
+                    except DeprecationWarning:
+                        # FIXME: Using the private _set_shape member is only a work around to silence the warning
+                        #        This is not a final fix for the deprecated direct assignement to the shape attribute!
+                        self._set_shape([self._mask.height, self._mask.width])
                 
                 @property
                 def width(self):

@@ -28,22 +28,32 @@ namespace py = pybind11;
 void
 bind_collapse(py::module& m)
 {
+  {
+    py::module_ col = py::module_::import("collections");
+    // Image-list collapse result (distinct from hdrl.core.CollapseResult for spectra)
+    py::object collapse_result =
+        col.attr("namedtuple")("CollapseResult", "out contrib");
+    collapse_result.attr("__module__") = "hdrl.func";
+    m.attr("CollapseResult") = collapse_result;
+  }
+
   auto collapse_class =
       py::class_<hdrl::func::Collapse, std::shared_ptr<hdrl::func::Collapse>>(
           m, "Collapse", py::buffer_protocol());
 
   collapse_class.doc() = R"docstring(
-      A hdrl.func.Collapse is a helper class consisting of static functions that conduct Collapse operations like sum,
-      mean, or standard deviation with an hdrl.core.Imagelist. hdrl.func.Collapse class cannot be instantiated on its own,
-      but only via one of the following constructors:
+      A hdrl.func.Collapse is a collapse-strategy object for reducing an
+      hdrl.core.ImageList to one image. Collapse() cannot be called directly;
+      create an instance via one of the following factory constructors:
       - hdrl.func.Collapse.Mean: Mean Collapse operation on HDRL ImageList.
+      - hdrl.func.Collapse.WeightedMean: Weighted Mean Collapse operation on HDRL ImageList.
       - hdrl.func.Collapse.Median: Median Collapse operation on HDRL ImageList.
-      - hdrl.func.Collapse.SigClip: Sigma Clipped Collapse operation on HDRL ImageList.
+      - hdrl.func.Collapse.Sigclip: Sigma Clipped Collapse operation on HDRL ImageList.
       - hdrl.func.Collapse.MinMax: Min-Max Clipped  Collapse operation on HDRL ImageList.
       - hdrl.func.Collapse.Mode: Mode Collapse operation on HDRL ImageList.
 
-      Once the constructors are set up with the desired parameters, you can call  hdrl.core.Collapse.compute() or pass it to
-      a function that accepts the Collapse instance (e.g. hdrl.func.Flat.compute).
+      Once the factory has created a Collapse instance, call hdrl.func.Collapse.compute() or pass the instance to
+      a function that accepts Collapse (e.g. hdrl.func.Flat.compute).
 
       Notes
       ----------
@@ -87,22 +97,24 @@ bind_collapse(py::module& m)
             return self.compute(himlist);
           },
           py::arg("himlist"), R"pydoc(
-        Implement the Collapse operations for an HDRL Imagelist to a single image.
+        Implement the Collapse operations for an HDRL ImageList to a single image.
 
         Parameters
         ----------
             himlist : hdrl.core.ImageList
-                Image to collapse using the operation defined in `self`.
+                ImageList to collapse using the operation defined in `self`.
         Returns
         ----------
-             namedtuple
-                The namedtuple has two components- one hdrl.core.Image (out), containing the collapsed image
-                and one cpl.core.Image (contrib), which is the output mask containing an integer map that counts how
-                many pixels contributed to each pixel image.
+             CollapseResult
+                Namedtuple with hdrl.core.Image ``out`` (collapsed image) and cpl.core.Image ``contrib``
+                (integer map of how many pixels contributed to each output pixel).
 
         Notes
         ----------
         These operations can also be accessed directly by the hdrl.core.ImageList objects.
+        The generic compute method returns only out and contrib. Use
+        hdrl.core.ImageList.collapse_sigclip or collapse_minmax when the
+        reject_low and reject_high maps are required.
 
         See Also
         --------

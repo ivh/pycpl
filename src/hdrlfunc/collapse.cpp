@@ -104,8 +104,7 @@ Collapse::compute(std::shared_ptr<ImageList> himlist)
 
   Error::throw_errors_with(hdrl_imagelist_collapse, himlist.get()->ptr(),
                            m_interface, &out, &contrib);
-  py::module_ col = py::module_::import("collections");
-  py::object ntup = col.attr("namedtuple")("CollapseResult", "out contrib");
+  py::object ntup = py::module_::import("hdrl.func").attr("CollapseResult");
   py::object result =
       ntup(std::make_shared<Image>(Image(out)), pycpl_image(contrib));
   return result;

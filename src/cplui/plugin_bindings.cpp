@@ -34,6 +34,7 @@
 #include "cplcore/errorframe.hpp"
 #include "cplui/frameset.hpp"
 #include "cplui/parameter.hpp"
+#include "cplui/parameter_value_conversion.hpp"  // IWYU pragma: keep, avoid clangd false positive
 #include "cplui/plugin.hpp"
 
 namespace
@@ -48,7 +49,7 @@ split(const std::string& str, char delimiter = ':')
   while (std::getline(sstream, item, delimiter)) {
     strings.push_back(item);
   }
-  return std::move(strings);
+  return strings;
 }
 }  // namespace
 

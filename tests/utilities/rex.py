@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -24,29 +24,25 @@ from shutil import which
 def find_esorex_exe():
     if "ESOREX_EXE" in environ and which(environ["ESOREX_EXE"]) is not None:
         return Path(environ["ESOREX_EXE"]).resolve()
-    elif which("esorex") is not None:
+    if which("esorex") is not None:
         return Path(which("esorex")).resolve()
-    else:
-        return None
+    return None
 
 
 def find_pyesorex_exe():
     if "PYESOREX_EXE" in environ and which(environ["PYESOREX_EXE"]) is not None:
         return Path(environ["PYESOREX_EXE"]).resolve()
-    elif which("pyesorex") is not None:
+    if which("pyesorex") is not None:
         return Path(which("pyesorex")).resolve()
-    else:
-        return None
+    return None
 
 
 esorex_exe = find_esorex_exe()
 if esorex_exe is None:
-    raise RuntimeError(
-        "Environment variable ESOREX_EXE (set to 'esorex') is required to be set, or 'esorex' must be on PATH"
-    )
+    msg = "Environment variable ESOREX_EXE (set to 'esorex') is required to be set, or 'esorex' must be on PATH"
+    raise RuntimeError(msg)
 
 pyesorex_exe = find_pyesorex_exe()
 if pyesorex_exe is None:
-    raise RuntimeError(
-        "Environment variable PYESOREX_EXE (set to 'pyesorex') is required to be set, or 'pyesorex' must be on PATH"
-    )
+    msg_0 = "Environment variable PYESOREX_EXE (set to 'pyesorex') is required to be set, or 'pyesorex' must be on PATH"
+    raise RuntimeError(msg_0)

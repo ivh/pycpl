@@ -59,60 +59,27 @@ class TestResponse:
         )
         assert isinstance(param, hdrl.func.ResponseVelocityParameter)
 
-    def test_velocity_parameter_create_invalid(self):
-        """Test creating velocity parameters with invalid inputs"""
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.velocity_parameter_create(
-                wguess=1.0,
-                range_wmin=10.5,  # Invalid: range_wmin > range_wmax
-                range_wmax=3.5,
-                fit_wmin=4.0,
-                fit_wmax=7.0,
-                fit_half_win=1,
-            )
-
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.velocity_parameter_create(
-                wguess=1.0,
-                range_wmin=3.5,
-                range_wmax=10.5,
-                fit_wmin=7.0,  # Invalid: fit_wmin > fit_wmax
-                fit_wmax=4.0,
-                fit_half_win=1,
-            )
-
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.velocity_parameter_create(
-                wguess=1.0,
-                range_wmin=3.5,
-                range_wmax=10.5,
-                fit_wmin=4.0,
-                fit_wmax=7.0,
-                fit_half_win=0,  # Invalid: fit_half_win must be > 0
-            )
+    def test_velocity_parameter_create_matches_c(self):
+        """C hdrl_spectrum1D_shift_fit_parameter_create stores values without checks."""
+        param = hdrl.func.Response.velocity_parameter_create(
+            wguess=1.0,
+            range_wmin=10.5,
+            range_wmax=3.5,
+            fit_wmin=7.0,
+            fit_wmax=4.0,
+            fit_half_win=0,
+        )
+        assert isinstance(param, hdrl.func.ResponseVelocityParameter)
 
     def test_calc_parameter_create(self):
         """Test creating calculation parameters"""
         param = hdrl.func.Response.calc_parameter_create(Ap=1.0, Am=0.5, G=0.1, Tex=5000.0)
         assert isinstance(param, hdrl.func.ResponseCalcParameter)
 
-    def test_calc_parameter_create_invalid(self):
-        """Test creating calculation parameters with invalid inputs"""
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.calc_parameter_create(
-                Ap=0.0,  # Invalid: must be positive
-                Am=0.5,
-                G=0.1,
-                Tex=5000.0,
-            )
-
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.calc_parameter_create(
-                Ap=1.0,
-                Am=-0.5,  # Invalid: must be positive
-                G=0.1,
-                Tex=5000.0,
-            )
+    def test_calc_parameter_create_airmass_zero(self):
+        """Ap=0 is valid in HDRL C (response at airmass zero)."""
+        param = hdrl.func.Response.calc_parameter_create(Ap=0.0, Am=0.5, G=0.1, Tex=5000.0)
+        assert isinstance(param, hdrl.func.ResponseCalcParameter)
 
     def test_response_compute_with_velocity_dense_spectrum(self):
         """Compute response with velocity correction on a dense spectrum."""
@@ -273,27 +240,35 @@ class TestResponse:
 
         with pytest.raises(hdrl.core.IllegalInputError):
             hdrl.func.Response.fit_parameter_create(
-                radius=0,  # Invalid: must be > 0
+                radius=0,  # C: radius must be > 0
                 fit_points=fit_points,
                 wrange=1.0,
                 high_abs_regions=high_abs_regions,
             )
 
-        with pytest.raises(hdrl.core.IllegalInputError):
-            hdrl.func.Response.fit_parameter_create(
-                radius=10,
-                fit_points=np.array([], dtype=np.float64),  # Invalid
-                wrange=1.0,
-                high_abs_regions=high_abs_regions,
-            )
+        param = hdrl.func.Response.fit_parameter_create(
+            radius=10,
+            fit_points=np.array([], dtype=np.float64),
+            wrange=1.0,
+            high_abs_regions=high_abs_regions,
+        )
+        assert isinstance(param, hdrl.func.ResponseFitParameter)
 
         with pytest.raises(hdrl.core.IllegalInputError):
             hdrl.func.Response.fit_parameter_create(
                 radius=11,
                 fit_points=fit_points,
-                wrange=0.0,  # Invalid: must be positive
+                wrange=0.0,  # C: wrange must be > 0
                 high_abs_regions=high_abs_regions,
             )
+
+        param = hdrl.func.Response.fit_parameter_create(
+            radius=10,
+            fit_points=fit_points,
+            wrange=1.0,
+            high_abs_regions=None,
+        )
+        assert isinstance(param, hdrl.func.ResponseFitParameter)
 
         high_abs_regions = (
             np.array([], dtype=np.float64),
@@ -304,5 +279,5 @@ class TestResponse:
                 radius=10,
                 fit_points=fit_points,
                 wrange=1.0,
-                high_abs_regions=high_abs_regions,  # Invalid
+                high_abs_regions=high_abs_regions,  # CPL: bivector size must be > 0
             )

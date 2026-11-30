@@ -15,6 +15,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import math
+import pickle
 import subprocess
 
 import pytest
@@ -24,6 +25,40 @@ import numpy as np
 
 
 class TestImage:
+
+    def test_item_access_uses_a_live_row_proxy(self):
+        image = hdrlcore.Image.zeros(3, 2)
+
+        image[0][1] = (4.5, 0.25)
+        assert image[0][1].data == pytest.approx(4.5)
+        assert image[0][1].error == pytest.approx(0.25)
+
+        # Match cpl.core.Image's negative row and column indexing.
+        image[-1][-1] = (8.0, 1.5)
+        assert image.get_pixel(1, 2).data == pytest.approx(8.0)
+        assert image.get_pixel(1, 2).error == pytest.approx(1.5)
+
+        row = image[0]
+        del image
+        assert row[1].data == pytest.approx(4.5)
+
+        with pytest.raises(IndexError):
+            row[3]
+        with pytest.raises(IndexError):
+            row[-4]
+        with pytest.raises(IndexError):
+            hdrlcore.Image.zeros(3, 2)[2]
+        with pytest.raises(IndexError):
+            hdrlcore.Image.zeros(3, 2)[-3]
+
+    def test_array_conversion_raises_type_error(self):
+        image = hdrlcore.Image.zeros(3, 3)
+        with pytest.raises(
+            TypeError,
+            match="Cannot convert hdrl.core.Image directly to a NumPy array",
+        ):
+            np.asarray(image)
+
     def test_duplicate(self):
         nx = 53
         ny = 230
@@ -988,3 +1023,14 @@ class TestImage:
 
         m = img.get_stdev()
         assert m == pytest.approx(1.5e30)
+
+    def test_statistic_values_are_picklable(self):
+        img = hdrlcore.Image.zeros(2, 2)
+        img.add_scalar((3.0, 0.5))
+
+        value = img.get_mean()
+        restored = pickle.loads(pickle.dumps(value))
+
+        assert type(value) is hdrlcore.Value
+        assert type(value).__module__ == "hdrl.core"
+        assert restored == value

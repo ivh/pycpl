@@ -1,36 +1,86 @@
-# Change Log
+# ChangeLog
 
 All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
 
-## 1.0.3
+### Added
 
 ### Fixed
+
+## [1.0.5] - 2026-11-27
+
+### Fixed
+
+- Fix a possible assertion error of the Python interpreter due to an invalid GIL. This may happen because of a too late destruction of cached `pybind11::object` instances when using Python 3.15. See PIPE-13187. (!231)
+- Recognize NumPy arrays of complex numbers as native CPL formats. See PIPE-13172. (!229)
+- Fix pickle support for the `cpl.core.ErrorFrame` type. Decoding a pickled instance did not reconstruct the instance in the correct order, swapping error code and function name. See PIPE-13114.
+- Fix pytest deprecation warning. Module-scoped fixtures defined as instance methods are deprecated. (!230)
+- Fix unit test `test_fit using` a test local random number generator seed. The unit test could fail due to the history of the random number stream. Reset the random number generator seed at the start of the test with a fixed seed. (!227)
+- Fix randomly failing `offset_saa_kernels` test with deterministic offsets. Fixed offsets avoid `Kernel.NEAREST` half-pixel phases that yield NaNs. Match CPL integer division in comparison with expected values. (!226)
+- Fix incorrect stride test with an explicit C-contiguous layout check, avoiding the unintended use of slow fallback conversion path when converting NumPy arrays to a `cpl.core.Image`. See PIPE-13050. (!224)
+- Fix 2D Matrix `__getitem__` so that a `slice` is not converted to a C/C++ integer, which causes a segfault under pybind 3.1. See PIPE-13067. (!223, !225)
+- Fix failing integer parameter assignement when using pybind11 3.1. With Pybind 3.1 a Python `int` can match double/complex in the no-convert pass. That makes inferred Property/Parameter types wrong when `float`/`double`  alternatives are decleared before integer types in `std::variant` declarations. See PIPE-13067. (!223)
+- Fix dangling `zone_def` pointer in `cpl.drs.detector.get_noise_window` and `get_bias_window`. Passing a window no longer raises `IllegalInputError` from inside CPL. See PIPE-13064. (!222)
+
+## [1.0.4.post1] - 2026-09-14
+
+- Do not use pybind11 3.1 or newer for building PyCPL 1.0.4. Restrict the range of compatible versions to >=2.8, <3.1. See PIPE-13067. (!220)
+- Silence a deprecation warning which can occur when calling `cpl.core.Mask.rotate` when using NumPy 2.5 or newer.
+
+## [1.0.4] - 2026-06-10
+
+### Added
+
+- Add pytest fixture to create temporary filenames (!216)
+- Added a private and opaque property `_handle` to the `cpl.drs.WCS` class allowing extension packages (e.g. PyHDRL) to reconstruct a complete `cpl_wcs` object from a `cpl.drs.WCS` instance. The property is _not_ meant to be used in normal development projects using the PyCPL API.
+
+### Fixed
+
+- Fix incorrect `error_cls` comparison operator binding. Bind the special method `__eq__` to the correct C++ method (!217)
+- Fix remaining compiler warnings on comparing integers of different signedness (!216)
+- Fix deprecation warning for `.get_type()` in pybind11 3.x. Replaced by `py::type::of()` (!216)
+- Fix ruff linter recommendations (!216)
+
+### Changed
+
+- Cleanup and extend the array utility functions in the C++ code using templates and overloading (!216)
+- The environment variable `PYCPL_RECIPE_DIR`, which is only used at build time for specifying the built-in default recipe search path, can now be a colon separated list of directories to allow for more than one default search path.
+- Assigning a string value to the `cpl.ui.CRecipe.recipe_dir` also works as expected when the string to assign is a colon separated list of directories.
+
+## [1.0.3] - 2025-05-21
+
+### Fixed
+
 - Fixed passing error information from the child process to the parent to get the correct, most recent error information displayed. See PIPE-12292. (!211)
 - Check recipe return status and raise an exception on a non-zero return code, even if no previous CPL error was recoreded. The CPL plugin interface specification states that a non zero return code is sufficient to consider the recipe execution as failed. (!211)  
 
 ### Changed
+
 - The method `cpl.ui.CRecipe.run()` assumes now that all parameters passed as the second argument were set by an explicit action. Thus, when paramters are propagated to the recipe implementation on execution, the parameter presence flag is set before a parameter is passed to the recipe implementation. This is to allow recipes relying on that flag to work properly. See PIPE-12262. (!212)
 
-
-## 1.0.2
+## [1.0.2] - 2025-03-12
 
 ### Fixed
+
 - Fix catching exceptions from the child process on recipe failure, allowing a calling instance (e.g. *PyEsoRex*) to react properly. See PIPE-12158. (!207)
 
-
-## 1.0.1
+## [1.0.1] - 2025-01-13
 
 ### Added
+
 - Added capability to run `Pyesorex` from a multiprocessing pool. See PIPE-11208. (!190)
 
 ### Changed
+
 - Change format of `__str__` and `__repr__` methods for `Frame` and `FrameSet` classes. See PIPE-10967. (!200)
 - Make `cpl::ui::CRecipe::set_recipe_dir()` follow symbolic links. (!196)
+
 ### Fixed
+
 - Fixed segmentation fault when attempting an unsupported assignement of a scalar to an entire table column. (!199)
 - Test suite failures on macOS (arm64) due to numerical noise (!198, !201)
 - Cleanup of include directives and most compiler warnings. (!194) 
@@ -38,10 +88,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Fixed building with GCC 14 and changed policy for including the header `<algorithm>`. (!191)
 - Fixed the display of the dummy values of `cpl::core::Window::All`. (!189) 
 
-
-## 1.0.0
+## [1.0.0] - 2023-11-06
 
 ### Added
+
 - Added test cases for all functions in `cpl.core.Image` and `cpl.core.ImageList`. (!176)
 - Added package version attribute `cpl.__version__`. This is taken from the package meta data in `setup.cfg` and propagated to the extension. (!166)
 - Added environment variables `PYCPL_BUILD_DEBUG`, `PYCPL_BUILD_SANITIZE` and `PYCPL_BUILD_VERBOSE`. These are intended for maintainers and set up the build system for debugging, use with (address) sanitizer, and verbose compiler output. The respective compiler flags are taken from internal presets. (!166)
@@ -55,6 +105,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 of the object while leaving the original unmodified.
 
 ### Changed
+
 - Swapped image args to (y,x) in `cpl.core.Image` and `cpl.core.Mask` to be more consistant with pythonic representation. (!179)
 - Corrected docstrings at various places (!175)
 - Build system modernized: switch to a PEP-517 compliant build system using `pyproject.toml` together with the setuptools backend to build the extension. Use `setup.cfg` to specify all package meta data and use `setup.py` only for building the extension. (!166)
@@ -73,6 +124,7 @@ of the object while leaving the original unmodified.
 - `cpl.core.Table` now returns an empty numpy array as the value when an invalid element of an array-valued column is accessed (was a single element numpy array containing `None`). (!182)
 
 ### Fixed
+
 - Fixed the functionality of 'cplcore.Image function' set_either which accepts all data types. (!176)
 - Fixed handling of optional window to Image, ImageList and Mask dump functions. (!176)
 - Fixed support for cplcore.Type.ARRAY type columns of `cpl.core.Table` where the array type are strings. (!174)
@@ -88,9 +140,10 @@ of the object while leaving the original unmodified.
 - Linted Python code with Flake8. (!182)
 
 
-## 0.9.0
+## [0.9.0] - 2022-08-17
 
 ### Added
+
 - Docstrings and comments added to 'cpl.core.table_bindings' and 'cpl.core.matrix_bindings' (!156)
 - Module level docstrings were added to the submodules `cpl.core`, `cpl.dfs`, `cpl.drs`, and `cpl.ui`, summarizing the provided functionality. (!139)
 - `equals` function to `cpl.core.Image`, used to compare equivalence of the image to another image.
@@ -106,6 +159,7 @@ of the object while leaving the original unmodified.
 - `cpl.core.Image.fft` now bound (!140)
 
 ### Changed
+
 - parameter `zone_def` for all `cpl.drs.detector` functions is now a tuple of 4 values (data types dependent on function). The parameter is also now made optional. (!109)
 - `cpl.core.ImageList.load` now loads data as CPL_TYPE_DOUBLE by default while Image.load() loads data as it is in the file. (!127)
 - `cpl.core.Image` constructor simplified and better documented. Zero initialised images now constructed with `cpl.core.Image.zeros` (!134)
@@ -122,6 +176,7 @@ of the object while leaving the original unmodified.
 - `cpl.core.Matrix.copy` renamed to `cpl.core.Matrix.copy_values_from` (!136)
 
 ### Fixed
+
 - Critical warnings from Sphinx about unexpected section titles in the documentation of overloaded functions were fixed by manually formatting these sections. (!139)
 - clang compiler warnings should no longer be present, making clang fully supported
 - Symbols and constants from the CPL C API appearing in the documentation of `cpl.dfs` were replaced by their PyCPL counterparts. (!139)
@@ -144,8 +199,7 @@ of the object while leaving the original unmodified.
 - `cpl.drs.geometric_transforms.img_offset_combine` warning when compiling with clang now fixed.
 - `cpl.core.Matrix.solve_lu` copies `rhs` and returns the modification rather than modifies `rhs` inplace (!136)
 
-
-## 0.4.0
+## [0.4.0] - 2022-04-19
 
 ### Added
 
@@ -163,6 +217,7 @@ of the object while leaving the original unmodified.
 - `cpl.core.Bivector`,`cpl.core.PropertyList`, `cpl.core.Property` and `cpl.core.Table` no longer have functions that return `self` when called as these are functions that just perform an inplace modification. These functions now return `None` (!121)
 
 ### Fixed
+
 - `cpl.core.Polynomial.fit` previous unusable, now usable with `sampsym` and `dimdeg` now takes in a python compatible type (from `cpl_boolean` to `bool`). (!120)
 - Segfaults with clang-compiled PyCPL when using `cpl.core.Polynomial.fit`, `cpl.core.Polynomial.eval` or `cpl.core.Polynomial.fit_residual` no longer present.  (!120)
 - DFS test changes cwd to only include the filename in the PIPEFILE headers. Tests should now pass on Mac. (!118)
@@ -172,7 +227,7 @@ of the object while leaving the original unmodified.
 - PyCPL no longer redirects recipe output files from current working directory to `./products/<recipename>NNN` (!119)
 
 
-## 0.3.1
+## [0.3.1] - 2022-04-11
 
 ### Changed
 
@@ -192,9 +247,10 @@ of the object while leaving the original unmodified.
   (see https://jira.eso.org/browse/PIPE-10045, !115)
 
 
-## 0.3.0
+## [0.3.0] - 2022-04-06
 
 ### Added
+
 - Bindings have been extended for adding in all modules of cpl.drs. Note that some of these are still work in progress, and have yet to be properly tested and documented:
   * cpl.drs.wlcalib
   * cpl.drs.geometric_transforms (cpl_geom_img)
@@ -210,6 +266,7 @@ of the object while leaving the original unmodified.
   * cpl.core.Polynomial.fit() now supports fitsigm as an input parameter
 
 ### Changed
+
 - Refactoring of PyEsoRex parameter & command line argument handling.
 - Buildsystem updates for ease of installation:
   * The build system is updated to locate CPL via find package.
@@ -218,14 +275,15 @@ of the object while leaving the original unmodified.
 - Unit test restructuring for better organisation
 
 ### Fixed
+
 - Fixed issues with some PyEsoRex command line arguments being ignored under certain circumstances.
 - Fedora build no longer generates compiler warnings
 - gcc requirements reduced to 9.3.1
 
-
-## 0.2.0
+## [0.2.0] - 2021-12-23
 
 ### Added
+
 - Python bindings of CPL fitting functions:
   - Binding for `cpl_fit` now accessible under `cpl.drs.fit`
   - Binding for function `cpl_vector_fit_gaussian` as `cpl.core.Vector.fit_gaussian`
@@ -236,4 +294,5 @@ of the object while leaving the original unmodified.
 - Change log.
 
 ### Fixed
+
 - Compiler warning on some systems being raised on a custom type caster as detailed in https://jira.eso.org/browse/PIPE-9848. This has now been fixed.

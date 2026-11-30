@@ -18,6 +18,7 @@ A few things to note:
 * There is also the script [`pyhdrl_demo.py`](https://raw.githubusercontent.com/ivh/pycpl/refs/heads/master/pyhdrl_demo.py) that you can download alone, and simply run with `uv run pyhdrl_demo.py`. It should find this package and use it.
 * I chose the package version number the same as ESO's, but appending *.postNN* which means it's higher and takes precedence but will not interfere with their future versioning. If you want original pycpl from ESO, use only their index and/or install the fixed version number like *pycpl==1.0.3* .
 * **Version 1.0.4.post2 upgrades PyHDRL from 0.2.0 to 1.0.0, which changes the HDRL API.** `hdrl.core.Parameter` was removed, `hdrl.core.Spectrum1D`/`Spectrum1DList` were refactored, and `hdrl.func.Efficiency`/`Response` now take specific parameter types (`EfficiencyParameter`, `ResponseFitParameter`, ...) instead of the opaque `Parameter`. See ESO's [PyHDRL changelog](https://ftp.eso.org/pub/dfs/pipelines/libraries/pyhdrl/). This release also moves the bundled C libraries to CPL 7.4 and HDRL 1.6.0a5, as required by PyCPL 1.0.4.
+* **Version 1.0.5.post1 moves to PyCPL 1.0.5 and PyHDRL 1.0.1, which contain ESO's own fixes for most of the bugs patched here before** (see below). One of them comes out differently: `hdrl.core.Image` pixels are now accessed as `img[y][x]`, matching `cpl.core.Image`, and the `img[y, x]` form these wheels offered since 1.0.4.post6 is gone.
 * **macOS: if you have ESO pipelines installed, unset `DYLD_LIBRARY_PATH` when using this package.** An import failing with e.g. `Symbol not found: _cpl_wcs_duplicate ... Expected in: <your CPL>/lib/libcpldrs.26.dylib` means macOS loaded your *system* CPL instead of the bundled one: `DYLD_LIBRARY_PATH` (set by the usual `CPLDIR` setup for `esorex`) is searched by library filename before the wheel's own `@rpath`, so the bundled libraries get shadowed. Run the command with the variable cleared:
 
 ```
@@ -53,14 +54,9 @@ and is dropped again as soon as an upstream release contains the fix.
 
 | fix | effect |
 |---|---|
-| `zone_def` lifetime | `cpl.drs.detector.get_noise_window`/`get_bias_window` accept a window at all. Upstream passes CPL a pointer to a dead stack array, so every `zone_def` raises `IllegalInputError` — and being undefined behaviour, another build could instead measure an arbitrary region without saying so. |
-| `Value` picklable | HDRL statistics (`get_mean`, `get_median`, ...) can cross a process boundary, so results can be returned from a `multiprocessing` worker. |
-| `ImageList` indexing | `hdrl.core.ImageList[-1]` wraps like `cpl.core.ImageList`, and out-of-range raises a real message. |
-| `Image` subscript | `hdrl.core.Image[y, x]` works, for reading and writing. Upstream binds the dunders so that no subscript expression can reach them. |
-| `np.asarray` refusal | `np.asarray(hdrl_image)` raises instead of silently returning a 0-d `dtype=object` array. It deliberately does not *implement* the conversion — which plane that should return is ESO's call. |
 | memory handling | Mismatched `new[]`/`delete` in `Polynomial.fit` and `Vector`, and leaks in `Polynomial.fit` and `get_noise_ring`. No behaviour change. |
 
 The rule these follow: **code that works against ESO's wheels keeps working against
-these.** No patch changes the result of a call that already succeeds upstream — the
-reverse is not true, so a script that relies on `img[y, x]` or a windowed `get_noise_window`
-will need ESO's fix before it runs on their build. `patches/README.md` has the details.
+these.** No patch changes the result of a call that already succeeds upstream. As of PyCPL 1.0.5
+/ PyHDRL 1.0.1 the remaining ones change no behaviour at all. `patches/README.md` has the
+details.

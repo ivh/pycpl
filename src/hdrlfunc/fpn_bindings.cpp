@@ -58,11 +58,11 @@ bind_fpn(py::module& m)
         mask : cpl.core.Mask, optional
             Optional input mask applied to the power spectrum. If None, no mask is used.
         dc_mask_x : int, optional
-            X-pixel window (>= 1) to discard DC component starting from pixel (1, 1).
-            Default is 1.
+            X-pixel window (>= 1) to discard the DC component starting from
+            C/FITS pixel (1, 1), which is Python index [0, 0]. Default is 1.
         dc_mask_y : int, optional
-            Y-pixel window (>= 1) to discard DC component starting from pixel (1, 1).
-            Default is 1.
+            Y-pixel window (>= 1) to discard the DC component starting from
+            C/FITS pixel (1, 1), which is Python index [0, 0]. Default is 1.
         
         Returns
         -------
@@ -76,7 +76,8 @@ bind_fpn(py::module& m)
         -----
         The power spectrum contains the DC component (the DC term is the 0 Hz
         term and is equivalent to the average of all the samples in the window)
-        in pixel (1,1).
+        in C/FITS pixel (1, 1), corresponding to [0, 0] with Python's
+        0-based (y, x) indexing.
         
         The mask created on the fly by setting dc_mask_x and dc_mask_y and the
         optional mask are combined and are both taken into account when calculating

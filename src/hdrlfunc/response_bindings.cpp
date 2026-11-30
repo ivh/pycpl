@@ -31,9 +31,26 @@ void
 bind_response(py::module_& m)
 {
   py::class_<hdrl::func::ResponseVelocityParameter,
-             std::shared_ptr<hdrl::func::ResponseVelocityParameter>>(
-      m, "ResponseVelocityParameter")
-      .def(py::init<>())
+             std::shared_ptr<hdrl::func::ResponseVelocityParameter>>
+      response_velocity_parameter_class(m, "ResponseVelocityParameter");
+
+  response_velocity_parameter_class.doc() = R"docstring(
+      Parameters for the optional radial-velocity compensation applied during
+      response computation.
+
+      A Gaussian is fitted to a known stellar absorption line in the observed
+      (possibly telluric-corrected) spectrum. The derived radial velocity is
+      then applied to the reference standard-star spectrum as
+      :math:`\lambda = \lambda_0 (1 + RV/c)`. This aligns model and observation
+      when they differ in radial velocity, or when a slit-positioning offset
+      shifts the observed wavelength scale.
+
+      Create an instance with hdrl.func.Response.velocity_parameter_create()
+      or by calling the constructor directly. Velocity compensation can be
+      skipped by passing a default-constructed
+      hdrl.func.ResponseVelocityParameter() to hdrl.func.Response.compute().
+      )docstring";
+  response_velocity_parameter_class.def(py::init<>())
       .def(py::init<double, double, double, double, double, size_t>(),
            py::arg("wguess"), py::arg("range_wmin"), py::arg("range_wmax"),
            py::arg("fit_wmin"), py::arg("fit_wmax"), py::arg("fit_half_win"),
@@ -57,18 +74,36 @@ bind_response(py::module_& m)
            )docstring");
 
   py::class_<hdrl::func::ResponseCalcParameter,
-             std::shared_ptr<hdrl::func::ResponseCalcParameter>>(
-      m, "ResponseCalcParameter")
-      .def(py::init<double, double, double, double>(), py::arg("Ap"),
-           py::arg("Am"), py::arg("G"), py::arg("Tex"),
-           R"docstring(
+             std::shared_ptr<hdrl::func::ResponseCalcParameter>>
+      response_calc_parameter_class(m, "ResponseCalcParameter");
+
+  response_calc_parameter_class.doc() = R"docstring(
+      Parameters for the core response calculation.
+
+      These quantities enter the response equation
+      :math:`R(\lambda) = I_{std-ref}(\lambda)\, 10^{[0.4(A_p-A_m)E_x(\lambda)]}\, G\, T_{ex} / I_{std}(\lambda)`:
+
+      * `Am` : airmass of the observed standard-star spectrum
+      * `Ap` : airmass at which the response is computed (0 for above the
+        atmosphere, or typically the tabulated airmass of the reference
+        spectrum)
+      * `G` : detector gain [ADU/e]
+      * `Tex` : exposure time [s]
+
+      Create an instance with hdrl.func.Response.calc_parameter_create()
+      or by calling the constructor directly.
+      )docstring";
+  response_calc_parameter_class.def(py::init<double, double, double, double>(),
+                                    py::arg("Ap"), py::arg("Am"), py::arg("G"),
+                                    py::arg("Tex"),
+                                    R"docstring(
            Constructor for Response Calc parameter.
 
            Parameters
            ----------
            Ap : float
-               Parameter to indicate if the efficiency is computed at
-               airmass = 0, or at a given non zero value.
+               Airmass at which the response is computed (0 for above the
+               atmosphere, or a tabulated airmass).
            Am : float
                Airmass at which the std star was observed.
            G : float
@@ -78,9 +113,35 @@ bind_response(py::module_& m)
            )docstring");
 
   py::class_<hdrl::func::ResponseTelluricParameter,
-             std::shared_ptr<hdrl::func::ResponseTelluricParameter>>(
-      m, "ResponseTelluricParameter")
-      .def(py::init<>())
+             std::shared_ptr<hdrl::func::ResponseTelluricParameter>>
+      response_telluric_parameter_class(m, "ResponseTelluricParameter");
+
+  response_telluric_parameter_class.doc() = R"docstring(
+      Parameters for the optional telluric-correction stage of the response
+      computation.
+
+      Each provided telluric model is cross-correlated with the observed
+      spectrum (typically on a water-vapour feature) to measure the wavelength
+      shift and the difference in resolution. The model is shifted, convolved
+      with a Gaussian of the measured FWHM, resampled onto the observed
+      wavelengths, and divided into the observation. The model with the lowest
+      quality indicator :math:`q = |m_r - 1|` is selected, where :math:`m_r`
+      is the mean of the continuum-normalised corrected spectrum.
+
+      The parameters cover both the cross-correlation (sampling step, search
+      window, normalisation, logarithmic shift, wavelength limits) and the
+      subsequent quality evaluation (quality and fit wavelength areas).
+      A logarithmic wavelength scale should be used when :math:`\lambda`/FWHM
+      is constant; the sampling of that scale must be fine enough for the
+      cross-correlation.
+
+      Create an instance with
+      hdrl.func.Response.telluric_evaluation_parameter_create() or by
+      calling the constructor directly. Telluric correction can be skipped by
+      passing a default-constructed hdrl.func.ResponseTelluricParameter() to
+      hdrl.func.Response.compute().
+      )docstring";
+  response_telluric_parameter_class.def(py::init<>())
       .def(py::init<const hdrl::core::Spectrum1DList&, double, size_t, bool,
                     bool, py::tuple, py::tuple, double, double>(),
            py::arg("telluric_models"), py::arg("w_step"), py::arg("half_win"),
@@ -121,12 +182,27 @@ bind_response(py::module_& m)
            )docstring");
 
   py::class_<hdrl::func::ResponseFitParameter,
-             std::shared_ptr<hdrl::func::ResponseFitParameter>>(
-      m, "ResponseFitParameter")
-      .def(py::init<size_t, py::array, double, py::tuple>(), py::arg("radius"),
-           py::arg("fit_points"), py::arg("wrange"),
-           py::arg("high_abs_regions"),
-           R"docstring(
+             std::shared_ptr<hdrl::func::ResponseFitParameter>>
+      response_fit_parameter_class(m, "ResponseFitParameter");
+
+  response_fit_parameter_class.doc() = R"docstring(
+      Parameters for the final interpolation of the computed raw response.
+
+      After the raw response is evaluated, the median flux is taken in a
+      window of half-width `wrange` around each continuum wavelength in
+      `fit_points`, skipping high-absorption regions and stellar line cores.
+      A spline is then fitted through those median points to produce the
+      smoothed final response. A median filter of radius `radius` is applied
+      to the raw response before this interpolation.
+
+      Create an instance with hdrl.func.Response.fit_parameter_create()
+      or by calling the constructor directly.
+      )docstring";
+  response_fit_parameter_class.def(
+      py::init<size_t, py::array, double, py::object>(), py::arg("radius"),
+      py::arg("fit_points"), py::arg("wrange"),
+      py::arg("high_abs_regions") = py::none(),
+      R"docstring(
            Constructor for the hdrl_parameter for the final interpolation of the response.
 
            Parameters
@@ -138,14 +214,33 @@ bind_response(py::module_& m)
                Median points where the fit will be calculated.
            wrange : float
                Range around the median point where the median is calculated.
-           high_abs_regions : tuple (array of float, array of float)
+           high_abs_regions : tuple (array of float, array of float) or None
                High absorption regions that should be skipped when calculating
-               the fit. If NULL no skipping is done.
+               the fit. None if no skipping is done.
            )docstring");
 
   // Bind ResponseResult class
   py::class_<hdrl::func::ResponseResult,
-             std::shared_ptr<hdrl::func::ResponseResult>>(m, "ResponseResult")
+             std::shared_ptr<hdrl::func::ResponseResult>>
+      response_result_class(m, "ResponseResult");
+
+  response_result_class.doc() = R"docstring(
+      Result of a hdrl.func.Response.compute() call.
+
+      Contains the response spectra produced by the computation together with
+      the telluric-corrected observed spectrum and quality-control quantities:
+
+      * the raw response
+        :math:`I_{std-ref}\, 10^{[0.4(A_p-A_m)E_x]}\, G\, T_{ex} / I_{std}`
+      * the selected response (raw response sampled at the fit points)
+      * the final interpolated response
+      * the observed spectrum after telluric correction (undefined if
+        telluric correction was skipped)
+      * the index of the best telluric model, the telluric and Doppler
+        shifts, and the fit-quality indicators `avg_diff_from_1`
+        (:math:`|m_r - 1|`) and `stddev`
+      )docstring";
+  response_result_class
       .def(
           "get_final_response",
           [](const hdrl::func::ResponseResult& self) {
@@ -199,9 +294,9 @@ bind_response(py::module_& m)
                                                      raw_ptr));
           },
           R"docstring(
-           Get the raw response. The raw response is the ratio between the
-           observed spectrum and the reference one, corrected for e.g. gain,
-           atmospheric extinction, etc.
+           Get the raw response. The raw response is the reference
+           standard-star spectrum divided by the observed spectrum, corrected
+           for gain, exposure time and atmospheric extinction.
 
            Returns
            -------
@@ -241,8 +336,9 @@ bind_response(py::module_& m)
       .def("get_avg_diff_from_1",
            &hdrl::func::ResponseResult::get_avg_diff_from_1,
            R"docstring(
-           Get the value |mean - 1|, where mean is the average of the ratio
-           between the corrected observed spectrum and its smoothed fit.
+           Get the absolute value of mean minus 1, where mean is the average of
+           the ratio between the corrected observed spectrum and its smoothed
+           fit.
            This value can be used to assess the quality of the match of the
            telluric model with the provided observed spectrum.
 
@@ -303,7 +399,40 @@ bind_response(py::module_& m)
            });
 
   // Bind Response class
-  py::class_<hdrl::func::Response>(m, "Response")
+  py::class_<hdrl::func::Response> response_class(m, "Response");
+
+  response_class.doc() = R"docstring(
+      A hdrl.func.Response class provides an interface to the HDRL response
+      computation. The spectroscopic response of the instrument (including
+      telescope and detector) is estimated as a 1D function of wavelength
+      from an observed spectrophotometric standard-star spectrum, a
+      reference standard-star spectrum, and an atmospheric extinction curve.
+      Wavelengths are in nm. Observations should be taken in photometric
+      conditions and in the same optical setup as the science data. The
+      observed and reference fluxes must be expressed in the same units.
+
+      The computation has two stages. Telluric correction (optional) selects
+      the best telluric model from a provided list by cross-correlation,
+      shifts and convolves it to the observation's resolution, and divides
+      it out of the observed spectrum. Response calculation then optionally
+      compensates the stellar model for radial velocity, evaluates the raw
+      response
+      :math:`R(\lambda) = I_{std-ref}(\lambda)\, 10^{[0.4(A_p-A_m)E_x(\lambda)]}\, G\, T_{ex} / I_{std}(\lambda)`,
+      and interpolates it at selected continuum points. The reference
+      spectrum and the extinction curve are resampled with Akima
+      interpolation onto the observed wavelength grid; the response is
+      defined only where those inputs overlap. If the reference spectrum
+      already contains telluric lines, telluric correction of the observation
+      should be skipped and the response interpolated across those regions.
+
+      The class cannot be instantiated. Use the static factory methods to
+      build the parameter objects, then call hdrl.func.Response.compute() to
+      obtain a hdrl.func.ResponseResult. Telluric correction and velocity
+      compensation can each be disabled by passing a default-constructed
+      hdrl.func.ResponseTelluricParameter() or
+      hdrl.func.ResponseVelocityParameter().
+      )docstring";
+  response_class
       .def_static(
           "velocity_parameter_create",
           [](double wguess, double range_wmin, double range_wmax,
@@ -351,8 +480,8 @@ bind_response(py::module_& m)
           Parameters
           ----------
           Ap : float
-              Parameter to indicate if the efficiency is computed at
-              airmass = 0, or at a given non zero value.
+              Airmass at which the response is computed (0 for above the
+              atmosphere, or a tabulated airmass).
           Am : float
               Airmass at which the std star was observed.
           G : float
@@ -420,13 +549,13 @@ bind_response(py::module_& m)
       .def_static(
           "fit_parameter_create",
           [](size_t radius, py::array fit_points, double wrange,
-             py::tuple high_abs_regions) {
+             py::object high_abs_regions) {
             return std::make_shared<hdrl::func::ResponseFitParameter>(
                 hdrl::func::Response::fit_parameter_create(
                     radius, fit_points, wrange, high_abs_regions));
           },
           py::arg("radius"), py::arg("fit_points"), py::arg("wrange"),
-          py::arg("high_abs_regions"),
+          py::arg("high_abs_regions") = py::none(),
           R"docstring(
           Constructor for the hdrl_parameter for the final interpolation of the response.
 
@@ -439,9 +568,9 @@ bind_response(py::module_& m)
               Median points where the fit will be calculated.
           wrange : float
               Range around the median point where the median is calculated.
-          high_abs_regions : tuple (array of float, array of float)
+          high_abs_regions : tuple (array of float, array of float) or None
               High absorption regions that should be skipped when calculating
-              the fit. If NULL no skipping is done.
+              the fit. None if no skipping is done.
 
           Returns
           -------
@@ -528,11 +657,12 @@ bind_response(py::module_& m)
           E_x : hdrl.core.Spectrum1D
               Atmospheric Extinction
           telluric_par : hdrl.func.ResponseTelluricParameter
-              Telluric correction parameter. NULL if telluric correction is
+              Telluric correction parameter. Pass
+              hdrl.func.ResponseTelluricParameter() if telluric correction is
               skipped.
           velocity_par : hdrl.func.ResponseVelocityParameter
-              Doppler shift estimation and compensation. NULL if compensation
-              has to be skipped.
+              Doppler shift estimation and compensation. Pass
+              hdrl.func.ResponseVelocityParameter() if compensation is skipped.
           calc_par : hdrl.func.ResponseCalcParameter
               Parameter for the core computation of the response, e.g. exposure
               time.

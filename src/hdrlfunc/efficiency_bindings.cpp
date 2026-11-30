@@ -29,11 +29,34 @@ void
 bind_efficiency(py::module_& m)
 {
   py::class_<hdrl::func::EfficiencyParameter,
-             std::shared_ptr<hdrl::func::EfficiencyParameter>>(
-      m, "EfficiencyParameter")
-      .def(py::init<double, double, double, double, double>(), py::arg("Ap"),
-           py::arg("Am"), py::arg("G"), py::arg("Tex"), py::arg("Atel"),
-           R"docstring(
+             std::shared_ptr<hdrl::func::EfficiencyParameter>>
+      efficiency_parameter_class(m, "EfficiencyParameter");
+
+  efficiency_parameter_class.doc() = R"docstring(
+      Parameters for the HDRL efficiency computation.
+
+      These quantities enter the efficiency equation
+      :math:`\epsilon(\lambda) = I_{std}(\lambda)\, 10^{[-0.4(A_p-A_m)E_x(\lambda)]}\, G\, E_{ph}(\lambda) / [T_{ex}\, A_{tel}\, I_{std-ref}(\lambda)]`:
+
+      * `Am` : airmass of the observed standard-star spectrum
+      * `Ap` : airmass at which the efficiency is computed (0 for above the
+        atmosphere, or typically the tabulated airmass of the reference
+        spectrum)
+      * `G` : detector gain [e/ADU]
+      * `Tex` : exposure time [s]
+      * `Atel` : telescope collecting area [cm2]
+
+      PyHDRL accepts these quantities as floats and fixes their uncertainties
+      to zero. The HDRL C API's propagation of parameter uncertainties is not
+      exposed.
+
+      Create an instance with hdrl.func.Efficiency.create_parameter() or by
+      calling the constructor directly.
+      )docstring";
+  efficiency_parameter_class.def(
+      py::init<double, double, double, double, double>(), py::arg("Ap"),
+      py::arg("Am"), py::arg("G"), py::arg("Tex"), py::arg("Atel"),
+      R"docstring(
            Constructor for Efficiency parameter.
 
            Parameters
@@ -44,7 +67,7 @@ bind_efficiency(py::module_& m)
            Am : float
                Airmass at which the std star was observed.
            G : float
-               Gain [ADU/e].
+               Gain [e/ADU].
            Tex : float
                Exposure time [s].
            Atel : float
@@ -52,11 +75,25 @@ bind_efficiency(py::module_& m)
            )docstring");
 
   py::class_<hdrl::func::EfficiencyResponseParameter,
-             std::shared_ptr<hdrl::func::EfficiencyResponseParameter>>(
-      m, "EfficiencyResponseParameter")
-      .def(py::init<double, double, double, double>(), py::arg("Ap"),
-           py::arg("Am"), py::arg("G"), py::arg("Tex"),
-           R"docstring(
+             std::shared_ptr<hdrl::func::EfficiencyResponseParameter>>
+      efficiency_response_parameter_class(m, "EfficiencyResponseParameter");
+
+  efficiency_response_parameter_class.doc() = R"docstring(
+      Parameters for the core response calculation used by
+      hdrl.func.Efficiency.compute_response_core().
+
+      These are the subset of efficiency parameters that enter the response
+      equation: airmass terms (`Ap`, `Am`), detector gain `G` [ADU/e], and
+      exposure time `Tex` [s]. Unlike hdrl.func.EfficiencyParameter they do
+      not include the telescope collecting area.
+
+      Create an instance with hdrl.func.Efficiency.create_response_parameter()
+      or by calling the constructor directly.
+      )docstring";
+  efficiency_response_parameter_class.def(
+      py::init<double, double, double, double>(), py::arg("Ap"), py::arg("Am"),
+      py::arg("G"), py::arg("Tex"),
+      R"docstring(
            Constructor for Efficiency Response parameter.
 
            Parameters
@@ -72,7 +109,36 @@ bind_efficiency(py::module_& m)
                Exposure time [s].
            )docstring");
 
-  py::class_<hdrl::func::Efficiency>(m, "Efficiency")
+  py::class_<hdrl::func::Efficiency> efficiency_class(m, "Efficiency");
+
+  efficiency_class.doc() = R"docstring(
+      A hdrl.func.Efficiency class provides an interface to the HDRL
+      efficiency computation. The efficiency of the instrument (including
+      telescope and detector) is estimated as a 1D function of wavelength by
+      comparing an observed flux-standard-star spectrum with a reference
+      spectrum as it would be observed outside the Earth's atmosphere. It is
+      used to monitor instrument performance and health. Wavelengths are in
+      nm. Observations should be taken in photometric conditions. The
+      observed and reference fluxes must be expressed in the same units
+      (the reference is typically in erg/s/cm2/Angstrom).
+
+      hdrl.func.Efficiency.compute() evaluates
+      :math:`\epsilon(\lambda) = I_{std}(\lambda)\, 10^{[-0.4(A_p-A_m)E_x(\lambda)]}\, G\, E_{ph}(\lambda) / [T_{ex}\, A_{tel}\, I_{std-ref}(\lambda)]`,
+      where :math:`E_{ph}` is the energy of one photon. The reference
+      spectrum and the extinction curve are resampled with Akima
+      interpolation onto the observed wavelength grid; the efficiency is
+      defined only where those inputs overlap.
+
+      The class cannot be instantiated. Use
+      hdrl.func.Efficiency.create_parameter() to build the parameter object,
+      then call hdrl.func.Efficiency.compute() to obtain the efficiency
+      spectrum. The related hdrl.func.Efficiency.compute_response_core()
+      method evaluates the raw response equation without telluric
+      correction, velocity compensation, or the final spline interpolation.
+      It wraps an experimental HDRL interface whose C API is not guaranteed to
+      be stable.
+      )docstring";
+  efficiency_class
       .def_static(
           "create_parameter",
           [](double Ap, double Am, double G, double Tex, double Atel) {
@@ -91,7 +157,7 @@ bind_efficiency(py::module_& m)
           Am : float
               Airmass at which the std star was observed.
           G : float
-              Gain [ADU/e].
+              Gain [e/ADU].
           Tex : float
               Exposure time [s].
           Atel : float

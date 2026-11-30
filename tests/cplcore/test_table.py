@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,15 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import copy
 import math
-import os
+import subprocess
 import warnings
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
-import subprocess
-
 from cpl import core as cplcore
 
 
@@ -36,9 +36,7 @@ def small_table():
 
 class TestTable:
     def test_array_constructor(self):
-        pd = pytest.importorskip(
-            "pandas", reason="pandas not installed, cannot run this test."
-        )
+        pd = pytest.importorskip("pandas", reason="pandas not installed, cannot run this test.")
         p = pd.DataFrame({"a": [[1, 2, 3], [2, 3, 1]]})
         tab = cplcore.Table(p)
         assert np.array_equal(tab["a"][0][0], [1, 2, 3])
@@ -153,19 +151,13 @@ class TestTable:
     def test_assign_complex(self):
         t = cplcore.Table.empty(3)
         t["dComplex"] = [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j]
-        assert np.array_equal(
-            t["dComplex"], [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j]
-        )
+        assert np.array_equal(t["dComplex"], [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j])
         assert t["dComplex", 0][0] == 3 + 2j
         assert t["dComplex", 1][0] == -60000 + 2323j
         assert t["dComplex", 2][0] == 322323.0002 - 3.14j
 
-        t["fComplex"] = np.array(
-            [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j], dtype=np.complex128
-        )
-        assert np.array_equal(
-            t["fComplex"], [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j]
-        )
+        t["fComplex"] = np.array([3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j], dtype=np.complex128)
+        assert np.array_equal(t["fComplex"], [3 + 2j, -60000 + 2323j, 322323.0002 - 3.14j])
 
     def test_column_stats(self):
         t = cplcore.Table.empty(3)
@@ -225,15 +217,13 @@ class TestTable:
         assert t["ints", 3] == (23, False)
 
     def test_fill_float(self):
-        from math import pi
-
         t = cplcore.Table.empty(10)
         t.new_column("floats", cplcore.Type.DOUBLE)
-        t["floats", 2:4] = pi
+        t["floats", 2:4] = math.pi
         assert t["floats", 0] == (0.0, True)
         assert t["floats", 1] == (0.0, True)
-        assert t["floats", 2] == (pi, False)
-        assert t["floats", 3] == (pi, False)
+        assert t["floats", 2] == (math.pi, False)
+        assert t["floats", 3] == (math.pi, False)
 
     def test_selection_manual(self):
         t = cplcore.Table.empty(10)
@@ -258,7 +248,7 @@ class TestTable:
         assert t.selected == 7
         assert np.array_equal(t.where_selected(), selected)
 
-    def test_save(self):
+    def test_save(self, make_tmp_filename):
         t1 = cplcore.Table.empty(10)
         t1["test1"] = [1, 2, 3, 4, 5] * 2
         t1["test2"] = [9, 8, 7, 6, 5] * 2
@@ -270,9 +260,11 @@ class TestTable:
         plist1.append(prop1)
         t1.set_invalid("test1", 0)
 
-        t1.save(plist1, plist1, "test_table.fits", cplcore.io.CREATE)
+        table_name = make_tmp_filename()
+
+        t1.save(plist1, plist1, table_name, cplcore.io.CREATE)
         # Test regular load
-        loaded_table = cplcore.Table.load("test_table.fits", 1, False)
+        loaded_table = cplcore.Table.load(table_name, 1, False)
 
         assert loaded_table.count_invalid("not_used") == 0
 
@@ -282,7 +274,7 @@ class TestTable:
         assert loaded_table.get_column_type("test1") == cplcore.Type.LONG_LONG
         assert loaded_table.column_names == ["test1", "test2", "not_used"]
         # Test regular load, invalidate empty rows
-        loaded_table = cplcore.Table.load("test_table.fits", 1, True)
+        loaded_table = cplcore.Table.load(table_name, 1, True)
         assert loaded_table.count_invalid("not_used") == 10
 
         t2 = cplcore.Table.empty(5)
@@ -292,12 +284,10 @@ class TestTable:
         t2["test2", 0] = 55.0
         t2.new_column("not_used", cplcore.Type.FLOAT)
 
-        t2.save(plist1, plist1, "test_table.fits", cplcore.io.EXTEND)
+        t2.save(plist1, plist1, table_name, cplcore.io.EXTEND)
         # Test loaded result
         # Test load window of all columns, do not invalidate empty cells
-        loaded_table = cplcore.Table.load_window(
-            "test_table.fits", 2, check_nulls=False, start=0, nrow=3
-        )
+        loaded_table = cplcore.Table.load_window(table_name, 2, check_nulls=False, start=0, nrow=3)
         ser1 = pd.Series(["one", "two"])
         ser1[0] = np.nan
         assert len(loaded_table) == 3
@@ -311,7 +301,7 @@ class TestTable:
 
         # Test load window with only some columns, invalidate empty cells
         loaded_table = cplcore.Table.load_window(
-            "test_table.fits",
+            table_name,
             1,
             check_nulls=True,
             start=2,
@@ -322,7 +312,6 @@ class TestTable:
         assert loaded_table.column_names == ["test2", "not_used"]
         assert loaded_table.count_invalid("not_used") == 2
         assert np.array_equal(loaded_table["test2"], [7, 6])
-        os.remove("test_table.fits")
 
     def test_valid_checks(self):
         t2 = cplcore.Table.empty(5)
@@ -505,18 +494,14 @@ class TestTable:
         t1.exponential_column("values", 91)
         assert np.allclose(
             t1["values"],
-            np.array(
-                [pow(91, 5 / 2), pow(91, 2.5), pow(91, 0.2), pow(91, 5), pow(91, -4)]
-            ),
+            np.array([pow(91, 5 / 2), pow(91, 2.5), pow(91, 0.2), pow(91, 5), pow(91, -4)]),
         )
 
     def test_conjugate_column(self):
         t1 = cplcore.Table.empty(5)
         t1["complex"] = [1.23 + 0j, 22j, 3223, 55.225j, 22.3 + 22321j]
         t1.conjugate_column("complex")
-        assert np.array_equal(
-            t1["complex"], [1.23 - 0j, -22j, 3223 - 0j, -55.225j, 22.3 - 22321j]
-        )
+        assert np.array_equal(t1["complex"], [1.23 - 0j, -22j, 3223 - 0j, -55.225j, 22.3 - 22321j])
 
     def test_power_column(self):
         t1 = cplcore.Table.empty(5)
@@ -543,11 +528,9 @@ class TestTable:
         assert np.array_equal(t1["complex"], [0, 22, 0, 55.225, 22321])
 
     def test_deepcopy(self):
-        from copy import deepcopy
-
         t1 = cplcore.Table.empty(5)
         t1["integer"] = [1, 2, 3, 4, 5]
-        dup_table = deepcopy(t1)
+        dup_table = copy.deepcopy(t1)
         del t1
         assert np.array_equal(dup_table["integer"], [1, 2, 3, 4, 5])
 
@@ -715,15 +698,11 @@ class TestTable:
         # t.fill_invalid("strings", "empty")
         # t.fill_invalid() is not defined for strings; they are empty strings by default
         assert np.array_equal(t["ints"], [-55, -55, 25, -55, -55])
-        assert np.array_equal(
-            t["longs"], [12345, 31232332, 31232332, 31232332, 31232332]
-        )
+        assert np.array_equal(t["longs"], [12345, 31232332, 31232332, 31232332, 31232332])
         assert np.array_equal(t["strings"], ["", "", "pycpl", "", ""])
         assert np.allclose(t["floats"], [3.14, 3.14, 3.14, 23.5, 3.14])
         assert np.allclose(t["doubles"], [55.2567, 55.2567, 23.2357, 55.2567, 55.2567])
-        assert np.allclose(
-            t["float_complex"], [96.3 + 4j, 22.2 + 5j, 96.3 + 4j, 96.3 + 4j, 96.3 + 4j]
-        )
+        assert np.allclose(t["float_complex"], [96.3 + 4j, 22.2 + 5j, 96.3 + 4j, 96.3 + 4j, 96.3 + 4j])
         assert np.allclose(
             t["double_complex"],
             [349.25 + 128j, 22.2276 + 5j, 349.25 + 128j, 349.25 + 128j, 349.25 + 128j],
@@ -741,12 +720,8 @@ class TestTable:
 
         # first check as_array for empty columns
         mask = [True, True, True, True, True]
-        assert np.array_equal(
-            t["ints"].as_array, np.ma.MaskedArray(data=[0, 0, 0, 0, 0], mask=mask)
-        )
-        assert np.array_equal(
-            t["longs"].as_array, np.ma.MaskedArray(data=[0, 0, 0, 0, 0], mask=mask)
-        )
+        assert np.array_equal(t["ints"].as_array, np.ma.MaskedArray(data=[0, 0, 0, 0, 0], mask=mask))
+        assert np.array_equal(t["longs"].as_array, np.ma.MaskedArray(data=[0, 0, 0, 0, 0], mask=mask))
         assert np.ma.allclose(
             t["floats"].as_array,
             np.ma.MaskedArray(data=[0.0, 0.0, 0.0, 0.0, 0.0], mask=mask),
@@ -785,45 +760,31 @@ class TestTable:
         # now check as_array for normal columns
         assert np.array_equal(
             t["ints"].as_array,
-            np.ma.MaskedArray(
-                data=[0, 0, 25, 0, 0], mask=[False, False, True, False, False]
-            ),
+            np.ma.MaskedArray(data=[0, 0, 25, 0, 0], mask=[False, False, True, False, False]),
         )
         assert np.array_equal(
             t["longs"].as_array,
-            np.ma.MaskedArray(
-                data=[12345, 0, 0, 0, 0], mask=[True, False, False, False, False]
-            ),
+            np.ma.MaskedArray(data=[12345, 0, 0, 0, 0], mask=[True, False, False, False, False]),
         )
         assert np.ma.allclose(
             t["floats"].as_array,
-            np.ma.MaskedArray(
-                data=[0, 0, 0, 23.5, 0], mask=[False, False, False, True, False]
-            ),
+            np.ma.MaskedArray(data=[0, 0, 0, 23.5, 0], mask=[False, False, False, True, False]),
         )
         assert np.ma.allclose(
             t["float_complex"].as_array,
-            np.ma.MaskedArray(
-                data=[0, 22.2 + 5j, 0, 0, 0], mask=[False, True, False, False, False]
-            ),
+            np.ma.MaskedArray(data=[0, 22.2 + 5j, 0, 0, 0], mask=[False, True, False, False, False]),
         )
         assert np.ma.allclose(
             t["double_complex"].as_array,
-            np.ma.MaskedArray(
-                data=[0, 22.2276 + 5j, 0, 0, 0], mask=[False, True, False, False, False]
-            ),
+            np.ma.MaskedArray(data=[0, 22.2276 + 5j, 0, 0, 0], mask=[False, True, False, False, False]),
         )
         assert np.ma.allclose(
             t["doubles"].as_array,
-            np.ma.MaskedArray(
-                data=[0, 0, 23.2357, 0, 0], mask=[False, False, True, False, False]
-            ),
+            np.ma.MaskedArray(data=[0, 0, 23.2357, 0, 0], mask=[False, False, True, False, False]),
         )
         assert np.array_equal(
             t["strings"].as_array,
-            np.ma.MaskedArray(
-                data=["", "", "pycpl", "", ""], mask=[False, False, True, False, False]
-            ),
+            np.ma.MaskedArray(data=["", "", "pycpl", "", ""], mask=[False, False, True, False, False]),
         )
 
         # now check as_array for array columns
@@ -845,12 +806,8 @@ class TestTable:
         t["floats"][2] = np.array([10.0, 20.0, 30.0], dtype="f")
         t["doubles"][0] = [5.0, 6.0, 7.0]
         t["doubles"][2] = [10.0, 20.0, 30.0]
-        t["float_complex"][0] = np.array(
-            [5.0 + 5.0j, 6.0 + 6.0j, 7.0 + 7.0j], dtype=np.csingle
-        )
-        t["float_complex"][2] = np.array(
-            [10.0 + 10.0j, 20.0 + 20.0j, 30.0 + 30.0j], dtype=np.csingle
-        )
+        t["float_complex"][0] = np.array([5.0 + 5.0j, 6.0 + 6.0j, 7.0 + 7.0j], dtype=np.csingle)
+        t["float_complex"][2] = np.array([10.0 + 10.0j, 20.0 + 20.0j, 30.0 + 30.0j], dtype=np.csingle)
         t["double_complex"][0] = [5.0 + 5.0j, 6.0 + 6.0j, 7.0 + 7.0j]
         t["double_complex"][2] = [10.0 + 10.0j, 20.0 + 20.0j, 30.0 + 30.0j]
         t["strings"][0] = np.array(["a", "b", "c"])
@@ -866,15 +823,11 @@ class TestTable:
         )
         assert np.ma.allclose(
             t["floats"].as_array,
-            np.ma.MaskedArray(
-                data=[[5.0, 6.0, 7.0], [0.0, 0.0, 0.0], [10.0, 20.0, 30.0]], mask=mask
-            ),
+            np.ma.MaskedArray(data=[[5.0, 6.0, 7.0], [0.0, 0.0, 0.0], [10.0, 20.0, 30.0]], mask=mask),
         )
         assert np.ma.allclose(
             t["doubles"].as_array,
-            np.ma.MaskedArray(
-                data=[[5.0, 6.0, 7.0], [0.0, 0.0, 0.0], [10.0, 20.0, 30.0]], mask=mask
-            ),
+            np.ma.MaskedArray(data=[[5.0, 6.0, 7.0], [0.0, 0.0, 0.0], [10.0, 20.0, 30.0]], mask=mask),
         )
         assert np.ma.allclose(
             t["float_complex"].as_array,
@@ -900,9 +853,7 @@ class TestTable:
         )
         assert np.array_equal(
             t["strings"].as_array,
-            np.ma.MaskedArray(
-                data=[["a", "b", "c"], ["", "", ""], ["", "d", "e"]], mask=mask
-            ),
+            np.ma.MaskedArray(data=[["a", "b", "c"], ["", "", ""], ["", "d", "e"]], mask=mask),
         )
         assert t["strings"].as_array.dtype == "<U1"
 
@@ -920,9 +871,7 @@ class TestTable:
     def test_selected_string(self):
         t = cplcore.Table.empty(5)
         t["strings"] = ["not_selected", "a", "b", "selected", "not_selected"]
-        t.and_selected_string(
-            "strings", cplcore.Table.Operator.NOT_EQUAL_TO, "not_selected"
-        )
+        t.and_selected_string("strings", cplcore.Table.Operator.NOT_EQUAL_TO, "not_selected")
         assert t.selected == 3
         assert np.array_equal(t.where_selected(), [1, 2, 3])
         t.unselect_all()
@@ -979,15 +928,11 @@ class TestTable:
     def test_selected_numerical_double_complex(self):
         t = cplcore.Table.empty(5)
         t["double_complex"] = [1.23 - 0j, -22j, 3223 - 0j, -22j, 22.3 - 22321j]
-        t.and_selected_numerical(
-            "double_complex", cplcore.Table.Operator.EQUAL_TO, -22j
-        )
+        t.and_selected_numerical("double_complex", cplcore.Table.Operator.EQUAL_TO, -22j)
         assert t.selected == 2
         assert np.array_equal(t.where_selected(), [1, 3])
         t.unselect_all()
-        t.or_selected_numerical(
-            "double_complex", cplcore.Table.Operator.NOT_EQUAL_TO, -22j
-        )
+        t.or_selected_numerical("double_complex", cplcore.Table.Operator.NOT_EQUAL_TO, -22j)
         assert t.selected == 3
         assert np.array_equal(t.where_selected(), [0, 2, 4])
 
@@ -999,9 +944,7 @@ class TestTable:
         assert t.selected == 2
         assert np.array_equal(t.where_selected(), [1, 3])
         t.unselect_all()
-        t.or_selected_numerical(
-            "float_complex", cplcore.Table.Operator.NOT_EQUAL_TO, -22j
-        )
+        t.or_selected_numerical("float_complex", cplcore.Table.Operator.NOT_EQUAL_TO, -22j)
         assert t.selected == 3
         assert np.array_equal(t.where_selected(), [0, 2, 4])
 
@@ -1013,9 +956,7 @@ class TestTable:
         as_recarray = t.to_records()
         assert np.array_equal(as_recarray["ints"], [1, 2, 3, 4, 5])
         assert np.array_equal(as_recarray["doubles"], [1.2, 5.6, 2.3, 67, 2.5])
-        assert np.array_equal(
-            as_recarray["complex"], [1.23 - 0j, -22j, 3223 - 0j, -22j, 22.3 - 22321j]
-        )
+        assert np.array_equal(as_recarray["complex"], [1.23 - 0j, -22j, 3223 - 0j, -22j, 22.3 - 22321j])
 
     def test_delete_with_column(self):
         t = cplcore.Table.empty(5)
@@ -1030,12 +971,8 @@ class TestTable:
         assert column[4] == (5, False)
 
     def test_pandas_compatibility(self):
-        pd = pytest.importorskip(
-            "pandas", reason="pandas not installed, cannot run this test."
-        )
-        df = pd.DataFrame(
-            {"a": [1, 2, 3, 4, 5, 6], "b": ["hi", "there", "ESO", "how", "are", "you"]}
-        )
+        pd = pytest.importorskip("pandas", reason="pandas not installed, cannot run this test.")
+        df = pd.DataFrame({"a": [1, 2, 3, 4, 5, 6], "b": ["hi", "there", "ESO", "how", "are", "you"]})
         t1 = cplcore.Table(df)
         assert np.array_equal(t1["a"], [1, 2, 3, 4, 5, 6])
         assert np.array_equal(t1["b"], ["hi", "there", "ESO", "how", "are", "you"])
@@ -1067,7 +1004,7 @@ class TestTable:
             _ = small_table[-1]
 
     def test_row_iterator(self, small_table):
-        rows = [row for row in small_table]
+        rows = list(small_table)
         assert len(rows) == 3
         assert rows[2] == {"ints": (3, False), "chars": ("c", False)}
 
@@ -1091,7 +1028,7 @@ class TestTable:
  2       3  
  3       4  
  4       5  
-"""  # noqa
+"""
         assert str(t) == outp
         assert isinstance(t.dump(show=False), str)
 
@@ -1110,9 +1047,9 @@ class TestTable:
  2       3  
  3       4  
  4       5  
-"""  # noqa
+"""
         contents = ""
-        with open(str(filename), "r") as f:
+        with Path(str(filename)).open("r") as f:
             for line in f.readlines():
                 contents += line
         assert contents == outp
@@ -1122,7 +1059,7 @@ class TestTable:
         cmd += "t = cplcore.Table.empty(5);"
         cmd += """t["ints"] = [1, 2, 3, 4, 5];"""
         cmd += "t.dump()"
-        response = subprocess.run(["python", "-c", cmd], stdout=subprocess.PIPE)
+        response = subprocess.run(["python", "-c", cmd], stdout=subprocess.PIPE, check=True)
         outp = str(response.stdout, "utf-8")
         expect = """    ints   
 
@@ -1131,7 +1068,7 @@ class TestTable:
  2       3  
  3       4  
  4       5  
-"""  # noqa
+"""
         assert outp == expect
 
     def test_repr(self):
@@ -1141,5 +1078,5 @@ class TestTable:
 
   ints:
      5 long long integer elements, of which 0 are flagged invalid.
-"""  # noqa
+"""
         assert repr(t) == expect

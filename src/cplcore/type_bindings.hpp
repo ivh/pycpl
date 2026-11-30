@@ -101,6 +101,9 @@ bool pystruct_type_is_native(std::string_view format_descriptor);
  */
 std::optional<cpl_type> numpy_type_to_cpl(py::object numpy_type);
 
+// Clear this thread's NumPy dtype cache before interpreter shutdown (PIPE-13187).
+void release_numpy_type_cache();
+
 }  // namespace cpl
 
 #endif  // PYCPL_TYPE_BINDINGS_HPP

@@ -220,9 +220,8 @@ Overscan::correct(std::shared_ptr<hdrl::core::Image> input_image,
     hdrl::core::Error::throw_errors_with(hdrl_parameter_delete, region_param);
   }
 
-  py::module_ col = py::module_::import("collections");
   py::object ntup =
-      col.attr("namedtuple")("OverscanCorrectResult", "corrected badmask");
+      py::module_::import("hdrl.func").attr("OverscanCorrectResult");
   py::object tresult =
       ntup(std::make_shared<hdrl::core::Image>(
                corrected),                     // already takes hdrl_image*

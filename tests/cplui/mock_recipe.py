@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,7 +15,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 from cpl.core import Msg, PropertyList, io
-from cpl.ui import PyRecipe, ParameterValue, ParameterList, Frame, FrameSet
+from cpl.ui import Frame, FrameSet, ParameterList, ParameterValue, PyRecipe
 
 
 class mock_recipe(PyRecipe):

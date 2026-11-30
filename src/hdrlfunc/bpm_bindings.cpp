@@ -28,6 +28,7 @@
 #include "hdrlcore/pycpl_image.hpp"      // IWYU pragma: keep
 #include "hdrlcore/pycpl_imagelist.hpp"  // IWYU pragma: keep
 #include "hdrlcore/pycpl_mask.hpp"       // IWYU pragma: keep
+#include "hdrlcore/pycpl_filter.hpp"     // IWYU pragma: keep
 #include "hdrlcore/pycpl_types.hpp"
 #include "hdrlcore/pycpl_vector.hpp"  // IWYU pragma: keep
 #include "hdrlfunc/bpm.hpp"

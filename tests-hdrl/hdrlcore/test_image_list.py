@@ -94,6 +94,19 @@ class TestImageList:
         assert himg.get_pixel(0, 0).data == 2
         assert himg.get_pixel(0, 0).error == 5
 
+    def test_getitem_negative_and_out_of_range(self):
+        himglist = hdrlcore.ImageList()
+        for value in (1, 2):
+            image = hdrlcore.Image.zeros(1, 1)
+            image.set_pixel(0, 0, (value, 0))
+            himglist.append(image)
+
+        assert himglist[-1].get_pixel(0, 0).data == 2
+
+        for index in (-3, 2):
+            with pytest.raises(IndexError, match="ImageList index out of range"):
+                himglist[index]
+
     def test_interface(self):
         himglist = hdrlcore.ImageList()
 

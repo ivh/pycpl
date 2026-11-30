@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,11 +15,10 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
+import re
+import subprocess
 
 import pytest
-import subprocess
-import re
-
 from cpl import core as cplcore
 
 
@@ -278,8 +277,7 @@ class TestPropertyList:
             # 0 * math.inf, however, gives nan, so doesn't work.
             if prop1.value == prop2.value:
                 return 0
-            else:
-                return max(0, min(1, inf * (prop2.value - prop1.value)))
+            return max(0, min(1, inf * (prop2.value - prop1.value)))
 
         plist.sort(compare_func)
 

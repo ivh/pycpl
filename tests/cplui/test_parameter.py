@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import pytest
 import re
 import subprocess
 
+import pytest
 from cpl import core as cplcore
 from cpl import ui as cplui
 
@@ -28,26 +28,26 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=5)
 
         assert new_parameter.name == name
         assert new_parameter.description == description
         assert new_parameter.context == context
 
+        # Python int must stay INT, not DOUBLE (PIPE-13067 / pybind11 3.1).
         assert new_parameter.data_type == cplcore.Type.INT
         assert new_parameter.default == 5
         assert new_parameter.value == 5
+        new_parameter.value = 7
+        assert new_parameter.value == 7
+        assert new_parameter.data_type == cplcore.Type.INT
 
     def test_contructor_double_sets_properties(self):
         name = "Normally this might say unittest.param1, a dot-separated string"
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5.5
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=5.5)
 
         assert new_parameter.name == name
         assert new_parameter.description == description
@@ -62,17 +62,15 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=True
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=True)
 
         assert new_parameter.name == name
         assert new_parameter.description == description
         assert new_parameter.context == context
 
         assert new_parameter.data_type == cplcore.Type.BOOL
-        assert type(new_parameter.default) == bool
-        assert type(new_parameter.value) == bool
+        assert type(new_parameter.default) is bool
+        assert type(new_parameter.value) is bool
         assert new_parameter.default
         assert new_parameter.value
 
@@ -81,9 +79,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default="Hello World"
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default="Hello World")
 
         assert new_parameter.name == name
         assert new_parameter.description == description
@@ -98,12 +94,8 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5
-        )
-        new_parameter2 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=5)
+        new_parameter2 = cplui.ParameterValue(name=name, description=description, context=context, default=5)
 
         assert new_parameter1 == new_parameter2
 
@@ -116,12 +108,8 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5.5
-        )
-        new_parameter2 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5.5
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=5.5)
+        new_parameter2 = cplui.ParameterValue(name=name, description=description, context=context, default=5.5)
 
         assert new_parameter1 == new_parameter2
 
@@ -134,12 +122,8 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=True
-        )
-        new_parameter2 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=True
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=True)
+        new_parameter2 = cplui.ParameterValue(name=name, description=description, context=context, default=True)
 
         assert new_parameter1 == new_parameter2
 
@@ -170,9 +154,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=5)
 
         new_parameter1.value = -pow(2, 27) - 1
         assert new_parameter1.default == 5
@@ -183,9 +165,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5.5
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=5.5)
 
         new_parameter1.value = 0.10982048
         assert new_parameter1.default == 5.5
@@ -196,9 +176,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter1 = cplui.ParameterValue(
-            name=name, description=description, context=context, default=True
-        )
+        new_parameter1 = cplui.ParameterValue(name=name, description=description, context=context, default=True)
 
         new_parameter1.value = False
         assert new_parameter1.default
@@ -222,9 +200,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=5)
 
         # Unfortunatley the behaviour as of now throws a Runtime Error: Unexpected index
         # which is a bad message
@@ -248,9 +224,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=5.5
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=5.5)
 
         # Unfortunatley the behaviour as of now throws a Runtime Error: Unexpected index
         # which is a bad message
@@ -276,9 +250,7 @@ class TestParameter:
         description = """This is the description to a unit test Parameter"""
         context = "This is usually the name except the last segment"
 
-        new_parameter = cplui.ParameterValue(
-            name=name, description=description, context=context, default=True
-        )
+        new_parameter = cplui.ParameterValue(name=name, description=description, context=context, default=True)
 
         # Unfortunatley the behaviour as of now throws a Runtime Error: Unexpected index
         # which is a bad message
@@ -489,12 +461,8 @@ class TestParameterEnum:
         new_parameter.value = "PyEsoRex"
 
     def test_int_enum_same_param_new_value_equal(self):
-        new_parameter1 = cplui.ParameterEnum(
-            "name", "description", "context", 297810128, [-12389, 297810128]
-        )
-        new_parameter2 = cplui.ParameterEnum(
-            "name", "description", "context", -12389, [-12389, 297810128]
-        )
+        new_parameter1 = cplui.ParameterEnum("name", "description", "context", 297810128, [-12389, 297810128])
+        new_parameter2 = cplui.ParameterEnum("name", "description", "context", -12389, [-12389, 297810128])
 
         assert new_parameter1 != new_parameter2
         new_parameter2.value = 297810128
@@ -534,9 +502,7 @@ class TestParameterEnum:
         assert new_parameter1 == new_parameter2
 
     def test_int_enum_alternatives_unchangeable(self):
-        new_parameter = cplui.ParameterEnum(
-            "name", "description", "context", 297810128, [-12389, 297810128]
-        )
+        new_parameter = cplui.ParameterEnum("name", "description", "context", 297810128, [-12389, 297810128])
 
         with pytest.raises(AttributeError):
             new_parameter.alternatives = [1, 2]
@@ -566,9 +532,7 @@ class TestParameterEnum:
             new_parameter.alternatives = ["a", "b"]
 
     def test_type_mismatch_int_enum(self):
-        new_parameter = cplui.ParameterEnum(
-            "name", "description", "context", 297810128, [-12389, 297810128]
-        )
+        new_parameter = cplui.ParameterEnum("name", "description", "context", 297810128, [-12389, 297810128])
 
         # Unfortunatley the behaviour as of now throws a Runtime Error: Unexpected index
         # which is a bad message
@@ -725,12 +689,8 @@ class TestParameterRange:
         new_parameter.value = 4.19203
 
     def test_int_range_same_param_new_value_equal(self):
-        new_parameter1 = cplui.ParameterRange(
-            "name", "description", "context", 901123, -12389, 297810128
-        )
-        new_parameter2 = cplui.ParameterRange(
-            "name", "description", "context", 901123, -12389, 297810128
-        )
+        new_parameter1 = cplui.ParameterRange("name", "description", "context", 901123, -12389, 297810128)
+        new_parameter2 = cplui.ParameterRange("name", "description", "context", 901123, -12389, 297810128)
 
         # Bigger than max
         # But we're only testing if it stays equal
@@ -741,12 +701,8 @@ class TestParameterRange:
         new_parameter1.value = new_parameter2.value = -677810128
 
     def test_double_range_same_param_new_value_equal(self):
-        new_parameter1 = cplui.ParameterRange(
-            "name", "description", "context", 901.123, -12.389, 297810.128
-        )
-        new_parameter2 = cplui.ParameterRange(
-            "name", "description", "context", 901.123, -12.389, 297810.128
-        )
+        new_parameter1 = cplui.ParameterRange("name", "description", "context", 901.123, -12.389, 297810.128)
+        new_parameter2 = cplui.ParameterRange("name", "description", "context", 901.123, -12.389, 297810.128)
 
         # Bigger than max
         # But we're only testing if it stays equal
@@ -835,26 +791,20 @@ class TestParameterRange:
         new_parameter.value = 0
 
     def test_presence_flag(self):
-        value_param = cplui.ParameterValue(
-            "name", "description", "context", default=0.1598211111
-        )
+        value_param = cplui.ParameterValue("name", "description", "context", default=0.1598211111)
 
         value_param.presence = True
         assert value_param.presence
         value_param.presence = False
         assert not value_param.presence
 
-        enum_param = cplui.ParameterEnum(
-            "name", "description", "context", default=3, alternatives=[1, 2, 3]
-        )
+        enum_param = cplui.ParameterEnum("name", "description", "context", default=3, alternatives=[1, 2, 3])
         enum_param.presence = False
         assert not enum_param.presence
         enum_param.presence = True
         assert enum_param.presence
 
-        range_param = cplui.ParameterRange(
-            "name", "description", "context", default=50, min=2, max=100
-        )
+        range_param = cplui.ParameterRange("name", "description", "context", default=50, min=2, max=100)
         print(range_param.presence)
 
         range_param.presence = True
@@ -889,7 +839,7 @@ class TestParameterRange:
   Values:        Current: 5    Default: 5
 """
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
 

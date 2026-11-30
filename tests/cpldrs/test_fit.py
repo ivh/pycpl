@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,18 +14,16 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from copy import deepcopy
 import math
+from copy import deepcopy
+from ctypes import c_double, c_longdouble, sizeof
 
+import cpl
 import numpy as np
 import pytest
 
-import cpl
 
-
-def imagelist_polynomial_window_test(
-    x_pos, values, window, mindeg, maxdeg, is_symsamp, pixeltype, fiterror
-):
+def imagelist_polynomial_window_test(x_pos, values, window, mindeg, maxdeg, is_symsamp, pixeltype, fiterror):
     self_list = cpl.drs.fit.imagelist_polynomial(
         x_pos,
         values,
@@ -44,8 +42,13 @@ def imagelist_polynomial_window_test(
     my = bad.height
     mask = cpl.core.Mask(mx, my)
     baderror = fiterror.duplicate() if fiterror else None
+    # Port of cpl_fit_imagelist_polynomial_window_test in cpl_fit-test.c.
+    # When long double is not wider than double (macOS arm64), CPL uses 0.006
+    # for FLOAT; 30*FLT_EPSILON is too tight on those platforms.
     if pixeltype == cpl.core.Type.INT:
         tol = 0.0
+    elif pixeltype == cpl.core.Type.FLOAT and sizeof(c_longdouble) <= sizeof(c_double):
+        tol = 0.006
     else:
         tol = 30.0 * np.finfo(np.single).eps
     icopy.append(bad)
@@ -55,11 +58,9 @@ def imagelist_polynomial_window_test(
     assert len(icopy) == npos + 1
     assert len(vcopy) == npos + 1
     for i, value in enumerate(x_pos):
-        vcopy[i] = x_pos[i]
+        vcopy[i] = value
     vcopy[npos] = np.finfo(np.double).max
-    fitbad = cpl.drs.fit.imagelist_polynomial(
-        vcopy, icopy, mindeg, maxdeg, is_symsamp, pixeltype, baderror, window
-    )
+    fitbad = cpl.drs.fit.imagelist_polynomial(vcopy, icopy, mindeg, maxdeg, is_symsamp, pixeltype, baderror, window)
     for selfim, fitbadim in zip(self_list, fitbad):
         assert np.allclose(selfim, fitbadim, atol=tol)
     if fiterror:
@@ -72,20 +73,17 @@ def eval_gauss(x, a):
     if a[5] == 0.0:
         if x[0] == a[3]:
             return np.finfo(np.double).max
-        else:
-            return 0.0
-    elif a[6] == 00:
+        return 0.0
+    if a[6] == 00:
         if x[1] == a[4]:
             return np.finfo(np.double).max
-        else:
-            return 0.0
-    else:
-        b1 = -0.5 / (1 - a[2] * a[2])
-        b2 = (x[0] - a[3]) / a[5]
-        b3 = (x[1] - a[4]) / a[6]
-        return a[0] + a[1] / (
-            CPL_MATH_2PI * a[5] * a[6] * np.sqrt(1 - a[2] * a[2])
-        ) * np.exp(b1 * (b2 * b2 - 2 * a[2] * b2 * b3 + b3 * b3))
+        return 0.0
+    b1 = -0.5 / (1 - a[2] * a[2])
+    b2 = (x[0] - a[3]) / a[5]
+    b3 = (x[1] - a[4]) / a[6]
+    return a[0] + a[1] / (CPL_MATH_2PI * a[5] * a[6] * np.sqrt(1 - a[2] * a[2])) * np.exp(
+        b1 * (b2 * b2 - 2 * a[2] * b2 * b3 + b3 * b3)
+    )
 
 
 def py_vector_fit_gaussian(x, y, sigma_y):
@@ -101,8 +99,7 @@ def py_vector_fit_gaussian(x, y, sigma_y):
             return B + A / (CPL_MATH_SQRT2PI * math.fabs(sigma)) * math.exp(
                 -(x[0] - my) * (x[0] - my) / (2 * sigma * sigma)
             )
-        else:
-            return 0.0 if x[0] != my else np.finfo(np.double).max
+        return 0.0 if x[0] != my else np.finfo(np.double).max
 
     def gauss_derivative(x, a):
         result = np.empty(len(a))
@@ -113,9 +110,7 @@ def py_vector_fit_gaussian(x, y, sigma_y):
                 CPL_MATH_SQRT2PI * math.fabs(sigma)
             )
             result[0] = A * factor * (x[0] - my) / (sigma * sigma)
-            result[1] = (
-                A * factor * ((x[0] - my) * (x[0] - my) / (sigma * sigma) - 1) / sigma
-            )
+            result[1] = A * factor * ((x[0] - my) * (x[0] - my) / (sigma * sigma) - 1) / sigma
             result[2] = factor
             result[3] = 1.0
         else:
@@ -142,9 +137,7 @@ def py_vector_fit_gaussian(x, y, sigma_y):
     #    work on the sorted copy. Of course, the y-vector
     #    must be re-ordered along with x.
     #    sigma_x and sigma_y are not used, so don't copy those.
-    fit_gaussian_input = np.array(
-        sorted(list(zip(np.array(x), np.array(y))), key=lambda pair: pair[0])
-    ).transpose()
+    fit_gaussian_input = np.array(sorted(zip(np.array(x), np.array(y)), key=lambda pair: pair[0])).transpose()
     x_data = fit_gaussian_input[0]
     y_data = fit_gaussian_input[1]
 
@@ -165,20 +158,19 @@ def py_vector_fit_gaussian(x, y, sigma_y):
             # Fraction [0;1] of current flux needed to reach the quartile
             k = (limit - running_sum) / flux
             if k <= 0.05:
-                if 0 < i:
+                if i > 0:
                     x1 = x_data[i - 1]
                     x2 = x_data[i]
                     quartile[j] = x1 * (0.5 - k) + x2 * (0.5 + k)
                 else:
                     quartile[j] = x_data[i]
+            # Interpolate linearly between current and next position
+            elif i < N - 1:
+                x1 = x_data[i]
+                x2 = x_data[i + 1]
+                quartile[j] = x1 * (1.5 - k) + x2 * (-0.5 + k)
             else:
-                # Interpolate linearly between current and next position */
-                if i < N - 1:
-                    x1 = x_data[i]
-                    x2 = x_data[i + 1]
-                    quartile[j] = x1 * (1.5 - k) + x2 * (-0.5 + k)
-                else:
-                    quartile[j] = x_data[i]
+                quartile[j] = x_data[i]
     else:
         # If there's no flux (sum = 0) then set quartiles to something that's not completely insensible.
         quartile[1] = x_matrix.mean()
@@ -197,7 +189,7 @@ def py_vector_fit_gaussian(x, y, sigma_y):
     a = cpl.core.Vector([x0_guess, sigma_guess, area_guess, offset_guess])
 
     ia = [True, True, True, True]  # On everything
-    res = cpl.drs.fit.lvmq(
+    return cpl.drs.fit.lvmq(
         x_matrix,
         y,
         a,
@@ -206,7 +198,6 @@ def py_vector_fit_gaussian(x, y, sigma_y):
         sigma_y=sigma_y,
         participating_parameters=ia,
     )
-    return res
 
 
 class TestFit:
@@ -228,9 +219,7 @@ class TestFit:
             imlist.append(bad)
             if i & 1:
                 bad.reject(0, 0)
-        fit = cpl.drs.fit.imagelist_polynomial(
-            vdit, imlist, 0, 1, False, cpl.core.Type.DOUBLE, dfiterror
-        )
+        fit = cpl.drs.fit.imagelist_polynomial(vdit, imlist, 0, 1, False, cpl.core.Type.DOUBLE, dfiterror)
         assert len(fit) == 2
         assert np.isclose(fit[0][0][0], 0.0, atol=4.0 * np.finfo(np.double).eps)
         assert np.isclose(fit[1][0][0], 1.0, atol=2.0 * np.finfo(np.double).eps)
@@ -254,9 +243,7 @@ class TestFit:
             imlist.append(bad)
             if i & 1:
                 bad.reject(0, 0)
-        fit = cpl.drs.fit.imagelist_polynomial(
-            vdit, imlist, 0, 2, False, cpl.core.Type.DOUBLE, dfiterror
-        )
+        fit = cpl.drs.fit.imagelist_polynomial(vdit, imlist, 0, 2, False, cpl.core.Type.DOUBLE, dfiterror)
 
         assert len(fit) == 3
         assert np.isclose(fit[0][0][0], 0.0, atol=12.0 * np.finfo(np.double).eps)
@@ -282,9 +269,7 @@ class TestFit:
             imlist.append(bad)
             if i & 1:
                 bad.reject(0, 0)
-        fit = cpl.drs.fit.imagelist_polynomial(
-            vdit, imlist, 2, 2, False, cpl.core.Type.DOUBLE, dfiterror
-        )
+        fit = cpl.drs.fit.imagelist_polynomial(vdit, imlist, 2, 2, False, cpl.core.Type.DOUBLE, dfiterror)
 
         assert len(fit) == 1
         assert np.isclose(fit[0][0][0], 1.0, atol=2.0 * np.finfo(np.double).eps)
@@ -317,10 +302,9 @@ class TestFit:
                 None,
             )
 
-    @pytest.mark.parametrize(
-        "test_type", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT]
-    )
-    def test_polynomial_window_types_linear(self, test_type):
+    @pytest.mark.parametrize("test_type", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT])
+    def test_polynomial_window_types_linear(self, seed_cpl_rand, test_type):
+        seed_cpl_rand()
         IMAGESZFIT = 256
         IMAGESZ = 10
         ditval = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
@@ -357,18 +341,15 @@ class TestFit:
         fit[0].divide(input_list[1])
         fit[0].subtract_scalar(1.0)
         for im in fit:
-            assert np.all(
-                np.isclose(im, 0, atol=IMAGESZFIT * mytol)
-            )  # Check if all images are full of zeroes
+            assert np.all(np.isclose(im, 0, atol=IMAGESZFIT * mytol))  # Check if all images are full of zeroes
 
-    @pytest.mark.parametrize(
-        "test_type", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT]
-    )
-    def test_polynomial_window_types_2(self, test_type):
+    @pytest.mark.parametrize("test_type", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT])
+    def test_polynomial_window_types_2(self, seed_cpl_rand, test_type):
         """
         Repeat with non-equidistant but symmetric x-axis values
         and check validity of the eq_dist in this case
         """
+        seed_cpl_rand()
         IMAGESZFIT = 256
         IMAGESZ = 10
         ditval = [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0]
@@ -380,9 +361,7 @@ class TestFit:
         _ = 204.0  # sum of squares of ditvals
         mytol = 5.52 * np.finfo(np.single).eps
         input_list = cpl.core.ImageList()
-        image = cpl.core.Image.create_noise_uniform(
-            IMAGESZFIT, IMAGESZ, test_type, 1.0, 20.0
-        )
+        image = cpl.core.Image.create_noise_uniform(IMAGESZFIT, IMAGESZ, test_type, 1.0, 20.0)
         image.multiply_scalar(neqditval[0])
         input_list.append(image)
         base = input_list[0]
@@ -436,7 +415,7 @@ class TestFit:
         _ = 204.0  # sum of squares of ditvals
         mytol = 5.52 * np.finfo(np.single).eps
         input_list = cpl.core.ImageList()
-        for i in range(0, ndits):
+        for i in range(ndits):
             image = cpl.core.Image.zeros(IMAGESZFIT, IMAGESZFIT, cpl.core.Type.DOUBLE)
             image.add_scalar(neqditval[i] * neqditval[i])
             input_list.append(image)
@@ -499,9 +478,7 @@ class TestFit:
             ifiterror,
         )
         assert len(fit) == 3
-        assert np.all(
-            np.isclose(ifiterror, 0.0, atol=mytol)
-        )  # Check if all images are full of zeroes
+        assert np.all(np.isclose(ifiterror, 0.0, atol=mytol))  # Check if all images are full of zeroes
 
         fit[2].subtract_scalar(1.0)
         for im in fit:
@@ -542,9 +519,7 @@ class TestFit:
             ifiterror,
         )
         assert len(fit) == ndits
-        assert np.all(
-            np.isclose(ifiterror, 0.0, atol=mytol)
-        )  # Check if all images are full of zeroes
+        assert np.all(np.isclose(ifiterror, 0.0, atol=mytol))  # Check if all images are full of zeroes
 
         fit[2].subtract_scalar(1.0)
         for im in fit:
@@ -676,10 +651,9 @@ class TestFit:
             assert np.all(np.isclose(im, 0.0, atol=mytol))
         assert np.all(np.isclose(dfiterrorwin, 0.0, atol=mytol))
 
-    @pytest.mark.parametrize(
-        "pixeltype", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT]
-    )
-    def test_image_gaussian_tests(self, pixeltype):
+    @pytest.mark.parametrize("pixeltype", [cpl.core.Type.DOUBLE, cpl.core.Type.FLOAT, cpl.core.Type.INT])
+    def test_image_gaussian_tests(self, seed_cpl_rand, pixeltype):
+        seed_cpl_rand()
         CPL_MATH_DEG_RAD = 57.295779513082320876798154814105170332405472466564322
         nx = 30
         ny = 30
@@ -707,9 +681,9 @@ class TestFit:
         u[3] -= 782
         u[4] -= 1961
         x = [0, 0]
-        for j in range(0, ny):
+        for j in range(ny):
             x[1] = j + 1
-            for i in range(0, nx):
+            for i in range(nx):
                 x[0] = i + 1
                 value = eval_gauss(x, u)
                 box[j][i] = value
@@ -738,14 +712,12 @@ class TestFit:
             errors=eimage,
         )
         assert res.phys_cov.shape == (3, 3)
-        assert (
-            abs(res.angle * CPL_MATH_DEG_RAD - fu[0]) < 3.0 * fe[0] * CPL_MATH_DEG_RAD
-        )
+        assert abs(res.angle * CPL_MATH_DEG_RAD - fu[0]) < 3.0 * fe[0] * CPL_MATH_DEG_RAD
         assert abs(res.major - fu[1]) < 3.0 * fe[1]
         assert abs(res.minor - fu[2]) < 3.0 * fe[2]
 
     @pytest.mark.parametrize(
-        "value, major, minor, angle, start_guess, true_params",
+        ("value", "major", "minor", "angle", "start_guess", "true_params"),
         [
             (
                 [
@@ -1067,9 +1039,7 @@ class TestFit:
             ),
         ],
     )
-    def test_image_gaussian_local(
-        self, value, major, minor, angle, start_guess, true_params
-    ):
+    def test_image_gaussian_local(self, value, major, minor, angle, start_guess, true_params):
         """
         Based of cpl_fit_image_gaussian_test_local, found from line 1974 in cpl_fit-test.c
 
@@ -1090,18 +1060,14 @@ class TestFit:
 
         image = cpl.core.Image(np.array(value).reshape(IMSZ, IMSZ), cpl.core.Type.INT)
         if start_guess is not None:
-            res = cpl.drs.fit.image_gaussian(
-                image, int(nx / 2), int(ny / 2), nx, ny, guesses=[start_guess]
-            )
+            res = cpl.drs.fit.image_gaussian(image, int(nx / 2), int(ny / 2), nx, ny, guesses=[start_guess])
             assert np.isclose(res.major, major, tol)
             assert np.isclose(res.minor, minor, tol)
             assert np.isclose(res.angle, angle, tol)
             assert np.allclose(res.parameters, true_params, tol)
 
             # Retry with the solution as 1st guess
-            res = cpl.drs.fit.image_gaussian(
-                image, int(nx / 2), int(ny / 2), nx, ny, guesses=res.parameters
-            )
+            res = cpl.drs.fit.image_gaussian(image, int(nx / 2), int(ny / 2), nx, ny, guesses=res.parameters)
             assert np.isclose(res.major, major, tol)
             assert np.isclose(res.minor, minor, tol)
             assert np.isclose(res.angle, angle, tol)
@@ -1129,7 +1095,7 @@ class TestFit:
         peak = 769.52
         pos = 0.0
 
-        for n in range(0, N):
+        for n in range(N):
             d = pos - in_centre
             xval[n] = pos
             yval[n] = peak * pow(math.e, -d * d / (2.0 * in_sigma * in_sigma))
@@ -1152,9 +1118,7 @@ class TestFit:
                 pos += 1.0
 
         res = py_vector_fit_gaussian(xval, yval, ysig)
-        fit_gaussian_output = cpl.core.Vector.fit_gaussian(
-            xval, yval, ysig, cpl.core.FitMode.ALL
-        )
+        fit_gaussian_output = cpl.core.Vector.fit_gaussian(xval, yval, ysig, cpl.core.FitMode.ALL)
         print(res)
 
         cov = res.covariance

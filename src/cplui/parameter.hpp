@@ -48,12 +48,11 @@ class MismatchedParameterException : public std::logic_error
  * This value type interfaces between external code (e.g. python) and the
  * cpl_parameter* interface.
  *
- * Due to a bug with pybind11, the 'bool' type must come before 'int'.
- * Without this, pybind11 gives function arguments (e.g. set_value(value))
- * integers when the python code gave booleans.
+ * Binding conversion is in parameter_value_conversion.hpp (PIPE-13067).
+ * Keep bool before int: bool is a subclass of int, and a default variant
+ * caster would otherwise load Python True as int.
  */
-typedef std::variant<double, bool, std::string, int>
-    value_type;  // Add types to this variant when necessary
+using value_type = std::variant<bool, int, double, std::string>;
 
 class Parameter
 {

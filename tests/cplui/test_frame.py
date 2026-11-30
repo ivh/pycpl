@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,13 +15,12 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
-from pathlib import Path
 import shutil
-from sys import platform
 import subprocess
+from pathlib import Path
+from sys import platform
 
 import pytest
-
 from cpl import core as cplcore
 from cpl import ui as cplui
 
@@ -59,14 +58,10 @@ class TestFrame:
         assert single_frame.level == cplui.Frame.FrameLevel.INTERMEDIATE
         assert single_frame.type == cplui.Frame.FrameType.IMAGE
 
-    @pytest.mark.skipif(
-        platform == "darwin", reason="OSX not compatible with utf-8 encoding"
-    )
+    @pytest.mark.skipif(platform == "darwin", reason="OSX not compatible with utf-8 encoding")
     def test_constructor_not_unicode(self, make_mock_fits):
         # \x80\x81 is not valid UTF8
-        fits_filename = os.fsdecode(
-            bytes(str(Path.cwd()), encoding="utf-8") + bytes.fromhex("8081")
-        )
+        fits_filename = os.fsdecode(bytes(str(Path.cwd()), encoding="utf-8") + bytes.fromhex("8081"))
 
         # Ensure the file exists
         ensure_file = open(fits_filename, "w+")
@@ -89,9 +84,8 @@ class TestFrame:
         fits_filename = "NON-EXISTANT FILE"
 
         if os.path.exists(fits_filename):
-            raise RuntimeError(
-                "This unit test requires that NON-EXISTANT FILE not exist."
-            )
+            msg = "This unit test requires that NON-EXISTANT FILE not exist."
+            raise RuntimeError(msg)
 
         with pytest.raises(cplcore.FileIOError):
             _ = cplui.Frame(
@@ -217,9 +211,7 @@ class TestFrameSet:
 
         sof_filename1 = tmp_path / "junk_data_sof1"
         sof_writer = sof_filename1.open("w+")
-        sof_writer.write(
-            "very<bad>name)$(with_unknown_command_expansion) example_tag group and left over elements"
-        )
+        sof_writer.write("very<bad>name)$(with_unknown_command_expansion) example_tag group and left over elements")
         sof_writer.close()
 
         _ = cplui.FrameSet(sof_filename=str(sof_filename1))
@@ -228,21 +220,16 @@ class TestFrameSet:
         sof_filename = "NON-EXISTANT FILE"
 
         if os.path.exists(sof_filename):
-            raise RuntimeError(
-                "This unit test requires that NON-EXISTANT FILE not exist."
-            )
+            msg = "This unit test requires that NON-EXISTANT FILE not exist."
+            raise RuntimeError(msg)
 
         with pytest.raises(cplcore.FileNotFoundError):
             _ = cplui.FrameSet(sof_filename=sof_filename)
 
-    @pytest.mark.skipif(
-        platform == "darwin", reason="OSX not compatible with utf-8 encoding"
-    )
+    @pytest.mark.skipif(platform == "darwin", reason="OSX not compatible with utf-8 encoding")
     def test_construct_not_utf8_fits(self, make_mock_fits, make_mock_sof):
         fits_filename1 = make_mock_fits()
-        fits_filename2 = os.fsdecode(
-            bytes(fits_filename1, encoding="utf-8") + bytes.fromhex("8081")
-        )
+        fits_filename2 = os.fsdecode(bytes(fits_filename1, encoding="utf-8") + bytes.fromhex("8081"))
         shutil.copyfile(fits_filename1, fits_filename2)
 
         sof_filename1 = make_mock_sof([(fits_filename1, "example_tag")])
@@ -258,16 +245,12 @@ class TestFrameSet:
         finally:
             os.remove(fits_filename2)
 
-    @pytest.mark.skipif(
-        platform == "darwin", reason="OSX not compatible with utf-8 encoding"
-    )
+    @pytest.mark.skipif(platform == "darwin", reason="OSX not compatible with utf-8 encoding")
     def test_construct_not_utf8_sof(self, make_mock_fits, make_mock_sof):
         fits_filename1 = make_mock_fits()
 
         sof_filename1 = make_mock_sof([(fits_filename1, "example_tag")])
-        sof_filename2 = os.fsdecode(
-            bytes(sof_filename1, encoding="utf-8") + bytes.fromhex("8081")
-        )
+        sof_filename2 = os.fsdecode(bytes(sof_filename1, encoding="utf-8") + bytes.fromhex("8081"))
 
         shutil.copyfile(sof_filename1, sof_filename2)
 
@@ -346,9 +329,7 @@ class TestFrameSet:
         # Then does matches_equivalent_frame matching
         fits_filename_1 = make_mock_fits()
         fits_filename_2 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [(fits_filename_1, "the_tag_1"), (fits_filename_2, "another_tag_2")]
-        )
+        sof_filename = make_mock_sof([(fits_filename_1, "the_tag_1"), (fits_filename_2, "another_tag_2")])
 
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
 
@@ -408,13 +389,11 @@ class TestFrameSet:
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
         fits_filename3 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [
-                (fits_filename1, "thetag1"),
-                (fits_filename2, "thetag2"),
-                (fits_filename3, "thetag3"),
-            ]
-        )
+        sof_filename = make_mock_sof([
+            (fits_filename1, "thetag1"),
+            (fits_filename2, "thetag2"),
+            (fits_filename3, "thetag3"),
+        ])
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
         original_pwd = os.getcwd()
         os.chdir("/")
@@ -432,13 +411,11 @@ class TestFrameSet:
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
         fits_filename3 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [
-                (fits_filename1, "thetag1"),
-                (fits_filename2, "thetag2"),
-                (fits_filename3, "thetag3"),
-            ]
-        )
+        sof_filename = make_mock_sof([
+            (fits_filename1, "thetag1"),
+            (fits_filename2, "thetag2"),
+            (fits_filename3, "thetag3"),
+        ])
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
         fmt = "cpl.ui.Frame('{}', '{}', {}, {}, {})"
         assert repr(frame_set[0]) == fmt.format(
@@ -467,13 +444,11 @@ class TestFrameSet:
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
         fits_filename3 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [
-                (fits_filename1, "thetag1"),
-                (fits_filename2, "thetag2"),
-                (fits_filename3, "thetag3"),
-            ]
-        )
+        sof_filename = make_mock_sof([
+            (fits_filename1, "thetag1"),
+            (fits_filename2, "thetag2"),
+            (fits_filename3, "thetag3"),
+        ])
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
         fmt = "(file={}, tag={}, group={}, level={}, type={})"
         assert str(frame_set[0]) == fmt.format(
@@ -524,7 +499,7 @@ class TestFrameSet:
         fs[0].dump(filename=filename)
         # read in the file contents
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         expect = """{}  \t{}  {}  {}  {}  \n""".format(
@@ -572,13 +547,11 @@ class TestFrameSet:
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
         fits_filename3 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [
-                (fits_filename1, "thetag1"),
-                (fits_filename2, "thetag2"),
-                (fits_filename3, "thetag3"),
-            ]
-        )
+        sof_filename = make_mock_sof([
+            (fits_filename1, "thetag1"),
+            (fits_filename2, "thetag2"),
+            (fits_filename3, "thetag3"),
+        ])
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
         expect = (
             "cpl.ui.FrameSet([cpl.ui.Frame('{}', '{}', {}, {}, {}),\n"
@@ -611,13 +584,11 @@ class TestFrameSet:
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
         fits_filename3 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [
-                (fits_filename1, "thetag1"),
-                (fits_filename2, "thetag2"),
-                (fits_filename3, "thetag3"),
-            ]
-        )
+        sof_filename = make_mock_sof([
+            (fits_filename1, "thetag1"),
+            (fits_filename2, "thetag2"),
+            (fits_filename3, "thetag3"),
+        ])
         frame_set = cplui.FrameSet(sof_filename=sof_filename)
         expect = (
             "[(file={}, tag={}, group={}, level={}, type={}),\n"
@@ -645,9 +616,7 @@ class TestFrameSet:
     def test_frameset_dump_string(self, make_mock_sof, make_mock_fits):
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [(fits_filename1, "thetag1"), (fits_filename2, "thetag2")]
-        )
+        sof_filename = make_mock_sof([(fits_filename1, "thetag1"), (fits_filename2, "thetag2")])
         fs = cplui.FrameSet(sof_filename=sof_filename)
         dump_str = fs.dump(show=False)
         # strip the first line off the dump, as it contains a memaddress we don't need to match for
@@ -679,16 +648,14 @@ class TestFrameSet:
 
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [(fits_filename1, "thetag1"), (fits_filename2, "thetag2")]
-        )
+        sof_filename = make_mock_sof([(fits_filename1, "thetag1"), (fits_filename2, "thetag2")])
         fs = cplui.FrameSet(sof_filename=sof_filename)
         fs.dump(filename=filename)
 
         # read in the file contents
         contents = ""
         lnum = 0
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 # skip first line with memaddress (see test_frameset_dump_string above)
                 if lnum > 0:
@@ -717,9 +684,7 @@ class TestFrameSet:
         # and then use the filenames in the script
         fits_filename1 = make_mock_fits()
         fits_filename2 = make_mock_fits()
-        sof_filename = make_mock_sof(
-            [(fits_filename1, "thetag1"), (fits_filename2, "thetag2")]
-        )
+        sof_filename = make_mock_sof([(fits_filename1, "thetag1"), (fits_filename2, "thetag2")])
         fs = cplui.FrameSet(sof_filename=sof_filename)
 
         expect = """  {}  {}  \t{}  {}  {}  {}  \n""".format(
@@ -740,7 +705,7 @@ class TestFrameSet:
         )
 
         cmd = "from cpl import ui as cplui; "
-        cmd += "fs = cplui.FrameSet(sof_filename='{}');".format(sof_filename)
+        cmd += f"fs = cplui.FrameSet(sof_filename='{sof_filename}');"
         cmd += "fs.dump()"
         response = subprocess.run(["python", "-c", cmd], stdout=subprocess.PIPE)
         outp = str(response.stdout, "utf-8")

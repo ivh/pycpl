@@ -39,6 +39,24 @@ cpl_array*
 python_array_to_cpl_array(py::array array)
 {
   py::buffer_info buf = array.request();
+  const cpl_size n = static_cast<cpl_size>(buf.shape[0]);
+
+  // cpl_array_wrap_* rejects length 0; C only requires a non-NULL array.
+  if (n == 0) {
+    if (buf.format == py::format_descriptor<double>::format()) {
+      return hdrl::core::Error::throw_errors_with(cpl_array_new, 0,
+                                                  CPL_TYPE_DOUBLE);
+    }
+    if (buf.format == py::format_descriptor<float>::format()) {
+      return hdrl::core::Error::throw_errors_with(cpl_array_new, 0,
+                                                  CPL_TYPE_FLOAT);
+    }
+    if (buf.format == py::format_descriptor<int>::format()) {
+      return hdrl::core::Error::throw_errors_with(cpl_array_new, 0,
+                                                  CPL_TYPE_INT);
+    }
+    throw InvalidTypeError(HDRL_ERROR_LOCATION, "Unsupported array data type");
+  }
 
   if (buf.ptr == nullptr) {
     throw InvalidTypeError(
@@ -50,13 +68,13 @@ python_array_to_cpl_array(py::array array)
 
   if (buf.format == py::format_descriptor<double>::format()) {
     double* data = static_cast<double*>(buf.ptr);
-    cpl_arr = cpl_array_wrap_double(data, static_cast<cpl_size>(buf.shape[0]));
+    cpl_arr = cpl_array_wrap_double(data, n);
   } else if (buf.format == py::format_descriptor<float>::format()) {
     float* data = static_cast<float*>(buf.ptr);
-    cpl_arr = cpl_array_wrap_float(data, static_cast<cpl_size>(buf.shape[0]));
+    cpl_arr = cpl_array_wrap_float(data, n);
   } else if (buf.format == py::format_descriptor<int>::format()) {
     int* data = static_cast<int*>(buf.ptr);
-    cpl_arr = cpl_array_wrap_int(data, static_cast<cpl_size>(buf.shape[0]));
+    cpl_arr = cpl_array_wrap_int(data, n);
   } else {
     throw InvalidTypeError(HDRL_ERROR_LOCATION, "Unsupported array data type");
   }
@@ -224,21 +242,6 @@ ResponseVelocityParameter::ResponseVelocityParameter(
     double wguess, double range_wmin, double range_wmax, double fit_wmin,
     double fit_wmax, size_t fit_half_win)
 {
-  if (range_wmin >= range_wmax) {
-    throw IllegalInputError(HDRL_ERROR_LOCATION,
-                            "range_wmin must be less than range_wmax");
-  }
-
-  if (fit_wmin >= fit_wmax) {
-    throw IllegalInputError(HDRL_ERROR_LOCATION,
-                            "fit_wmin must be less than fit_wmax");
-  }
-
-  if (fit_half_win == 0) {
-    throw IllegalInputError(HDRL_ERROR_LOCATION,
-                            "fit_half_win must be greater than zero");
-  }
-
   m_interface = Error::throw_errors_with(
       hdrl_spectrum1D_shift_fit_parameter_create, wguess, range_wmin,
       range_wmax, fit_wmin, fit_wmax, fit_half_win);
@@ -259,20 +262,13 @@ ResponseCalcParameter::ptr() const
 ResponseCalcParameter::ResponseCalcParameter(double Ap, double Am, double G,
                                              double Tex)
 {
-  if (Ap <= 0.0 || Am <= 0.0 || G <= 0.0 || Tex <= 0.0) {
-    throw IllegalInputError(HDRL_ERROR_LOCATION,
-                            "All parameters must be positive");
-  }
-
   hdrl_value ap_val = {Ap, 0.0};
   hdrl_value am_val = {Am, 0.0};
   hdrl_value g_val = {G, 0.0};
   hdrl_value tex_val = {Tex, 0.0};
-  hdrl_value atel_val = {0.0, 0.0};
 
-  m_interface =
-      Error::throw_errors_with(hdrl_efficiency_parameter_create, ap_val, am_val,
-                               g_val, tex_val, atel_val);
+  m_interface = Error::throw_errors_with(hdrl_response_parameter_create, ap_val,
+                                         am_val, g_val, tex_val);
 }
 
 hdrl_parameter*
@@ -317,12 +313,17 @@ ResponseFitParameter::ptr() const
 
 ResponseFitParameter::ResponseFitParameter(size_t radius, py::array fit_points,
                                            double wrange,
-                                           py::tuple high_abs_regions)
+                                           py::object high_abs_regions)
 {
+  cpl_bivector* regions = nullptr;
+  if (!high_abs_regions.is_none()) {
+    regions = python_tuple_to_cpl_bivector(high_abs_regions.cast<py::tuple>());
+  }
+
   m_interface =
       Error::throw_errors_with(hdrl_response_fit_parameter_create, radius,
                                python_array_to_cpl_array(fit_points), wrange,
-                               python_tuple_to_cpl_bivector(high_abs_regions));
+                               regions);
 }
 
 ResponseVelocityParameter
@@ -353,7 +354,7 @@ Response::telluric_evaluation_parameter_create(
 
 ResponseFitParameter
 Response::fit_parameter_create(size_t radius, py::array fit_points,
-                               double wrange, py::tuple high_abs_regions)
+                               double wrange, py::object high_abs_regions)
 {
   return ResponseFitParameter(radius, fit_points, wrange, high_abs_regions);
 }

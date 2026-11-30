@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,14 +14,15 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import cpl.ui as cplui
-import os
 import faulthandler
-from astropy.io import fits
-import shutil
+import os
 import shelve
-import pytest
+import shutil
 from pathlib import Path
+
+import cpl.ui as cplui
+import pytest
+from astropy.io import fits
 
 try:
     from tests.utilities import get_sofs, sof_recipe_name
@@ -49,9 +50,7 @@ def test_regression(test_sof):
     res = run(test_sof)
     oldSet = regression[str(test_sof)]
     for i in range(len(res)):
-        fd = fits.FITSDiff(
-            oldSet[i].file, res[i].file, ignore_keywords=["*"]
-        )  # ignore all keywords such as date
+        fd = fits.FITSDiff(oldSet[i].file, res[i].file, ignore_keywords=["*"])  # ignore all keywords such as date
         assert fd.identical, "\n" + test_sof + "\n" + fd.report()
 
 
@@ -62,6 +61,6 @@ if __name__ == "__main__":
     old_path.mkdir()
     os.chdir(old_path)
     for sof in sofs:
-        frames = [f for f in run(sof)]
+        frames = list(run(sof))
         regression[str(sof)] = frames
     print("Install new version of pycpl and run in pytest")

@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,11 +15,10 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
-
-import pytest
-import numpy as np
 import subprocess
 
+import numpy as np
+import pytest
 from cpl import core as cplcore
 
 
@@ -202,18 +201,16 @@ Image nb 2 of 3 in imagelist
         assert imlist[2][0][2] == 3
 
     @pytest.mark.parametrize(
-        "cpl_typeid, pixel_type",
+        ("cpl_typeid", "pixel_type"),
         [
             (cplcore.Type.INT, np.intc),
             (cplcore.Type.FLOAT, np.single),
             (cplcore.Type.DOUBLE, np.double),
         ],
     )
-    def test_constructor_load_native(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type
-    ):
-        from astropy.io import fits
+    def test_constructor_load_native(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type):
         import numpy as np
+        from astropy.io import fits
 
         mock_image1 = make_mock_image(dtype=pixel_type, width=256, height=512)
         mock_image2 = make_mock_image(dtype=pixel_type, width=256, height=512)
@@ -222,13 +219,9 @@ Image nb 2 of 3 in imagelist
         mock_image_list = np.array([mock_image1, mock_image2, mock_image3])
 
         # Write the image list to a FITS file
-        my_fits_filename = make_mock_fits(
-            fits.HDUList([fits.PrimaryHDU(mock_image_list)])
-        )
+        my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image_list)]))
 
-        new_image_list = cplcore.ImageList.load(
-            my_fits_filename, dtype=cplcore.Type.UNSPECIFIED
-        )
+        new_image_list = cplcore.ImageList.load(my_fits_filename, dtype=cplcore.Type.UNSPECIFIED)
 
         assert len(new_image_list) == mock_image_list.shape[0]
         assert new_image_list[0].shape == mock_image1.shape
@@ -254,11 +247,9 @@ Image nb 2 of 3 in imagelist
         assert new_image_list[0][511][255] == mock_image_list[0][511][255]
 
     @pytest.mark.parametrize("pixel_type", [np.intc, np.single, np.double])
-    def test_constructor_load_default(
-        self, make_mock_image, make_mock_fits, pixel_type
-    ):
-        from astropy.io import fits
+    def test_constructor_load_default(self, make_mock_image, make_mock_fits, pixel_type):
         import numpy as np
+        from astropy.io import fits
 
         mock_image1 = make_mock_image(dtype=pixel_type, width=256, height=512)
         mock_image2 = make_mock_image(dtype=pixel_type, width=256, height=512)
@@ -267,9 +258,7 @@ Image nb 2 of 3 in imagelist
         mock_image_list = np.array([mock_image1, mock_image2, mock_image3])
 
         # Write the image list to a FITS file
-        my_fits_filename = make_mock_fits(
-            fits.HDUList([fits.PrimaryHDU(mock_image_list)])
-        )
+        my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image_list)]))
 
         new_image_list = cplcore.ImageList.load(my_fits_filename)
 
@@ -297,18 +286,16 @@ Image nb 2 of 3 in imagelist
         assert new_image_list[0][511][255] == mock_image_list[0][511][255]
 
     @pytest.mark.parametrize(
-        "cpl_typeid, pixel_type",
+        ("cpl_typeid", "pixel_type"),
         [
             (cplcore.Type.INT, np.intc),
             (cplcore.Type.FLOAT, np.single),
             (cplcore.Type.DOUBLE, np.double),
         ],
     )
-    def test_constructor_load_type(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type
-    ):
-        from astropy.io import fits
+    def test_constructor_load_type(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type):
         import numpy as np
+        from astropy.io import fits
 
         mock_image1 = make_mock_image(dtype=pixel_type, width=256, height=512)
         mock_image2 = make_mock_image(dtype=pixel_type, width=256, height=512)
@@ -317,9 +304,7 @@ Image nb 2 of 3 in imagelist
         mock_image_list = np.array([mock_image1, mock_image2, mock_image3])
 
         # Write the image list to a FITS file
-        my_fits_filename = make_mock_fits(
-            fits.HDUList([fits.PrimaryHDU(mock_image_list)])
-        )
+        my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image_list)]))
 
         new_image_list = cplcore.ImageList.load(my_fits_filename, dtype=cpl_typeid)
 
@@ -347,18 +332,16 @@ Image nb 2 of 3 in imagelist
         assert new_image_list[0][511][255] == mock_image_list[0][511][255]
 
     @pytest.mark.parametrize(
-        "cpl_typeid, pixel_type, tiny",
+        ("cpl_typeid", "pixel_type", "tiny"),
         [
             (cplcore.Type.DOUBLE, np.intc, np.finfo(np.double).eps),
             (cplcore.Type.INT, np.single, 1),
             (cplcore.Type.INT, np.double, 1),
         ],
     )
-    def test_constructor_load_cast(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type, tiny
-    ):
-        from astropy.io import fits
+    def test_constructor_load_cast(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type, tiny):
         import numpy as np
+        from astropy.io import fits
 
         mock_image1 = make_mock_image(dtype=pixel_type, width=256, height=512)
         mock_image2 = make_mock_image(dtype=pixel_type, width=256, height=512)
@@ -367,9 +350,7 @@ Image nb 2 of 3 in imagelist
         mock_image_list = np.array([mock_image1, mock_image2, mock_image3])
 
         # Write the image list to a FITS file
-        my_fits_filename = make_mock_fits(
-            fits.HDUList([fits.PrimaryHDU(mock_image_list)])
-        )
+        my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image_list)]))
 
         new_image_list = cplcore.ImageList.load(my_fits_filename, dtype=cpl_typeid)
 
@@ -397,56 +378,46 @@ Image nb 2 of 3 in imagelist
         assert np.abs(new_image_list[0][511][255] - mock_image_list[0][511][255]) < tiny
 
     def test_constructor_load_window(self, make_mock_image, make_mock_fits):
-        from astropy.io import fits
         import numpy as np
+        from astropy.io import fits
 
-        mock_image1 = np.block(
+        mock_image1 = np.block([
             [
-                [
-                    np.array([1] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([2] * 9, dtype=np.double).reshape(3, 3),
-                ],
-                [
-                    np.array([3] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([4] * 9, dtype=np.double).reshape(3, 3),
-                ],
-            ]
-        )
-        mock_image2 = np.block(
+                np.array([1] * 9, dtype=np.double).reshape(3, 3),
+                np.array([2] * 9, dtype=np.double).reshape(3, 3),
+            ],
             [
-                [
-                    np.array([1] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([2] * 9, dtype=np.double).reshape(3, 3),
-                ],
-                [
-                    np.array([3] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([4] * 9, dtype=np.double).reshape(3, 3),
-                ],
-            ]
-        )
-        mock_image3 = np.block(
+                np.array([3] * 9, dtype=np.double).reshape(3, 3),
+                np.array([4] * 9, dtype=np.double).reshape(3, 3),
+            ],
+        ])
+        mock_image2 = np.block([
             [
-                [
-                    np.array([1] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([2] * 9, dtype=np.double).reshape(3, 3),
-                ],
-                [
-                    np.array([3] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([4] * 9, dtype=np.double).reshape(3, 3),
-                ],
-            ]
-        )
+                np.array([1] * 9, dtype=np.double).reshape(3, 3),
+                np.array([2] * 9, dtype=np.double).reshape(3, 3),
+            ],
+            [
+                np.array([3] * 9, dtype=np.double).reshape(3, 3),
+                np.array([4] * 9, dtype=np.double).reshape(3, 3),
+            ],
+        ])
+        mock_image3 = np.block([
+            [
+                np.array([1] * 9, dtype=np.double).reshape(3, 3),
+                np.array([2] * 9, dtype=np.double).reshape(3, 3),
+            ],
+            [
+                np.array([3] * 9, dtype=np.double).reshape(3, 3),
+                np.array([4] * 9, dtype=np.double).reshape(3, 3),
+            ],
+        ])
 
         mock_image_list = np.array([mock_image1, mock_image2, mock_image3])
 
         # Write the image list to a FITS file
-        my_fits_filename = make_mock_fits(
-            fits.HDUList([fits.PrimaryHDU(mock_image_list)])
-        )
+        my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image_list)]))
 
-        new_image_list = cplcore.ImageList.load(
-            my_fits_filename, dtype=cplcore.Type.DOUBLE, area=(0, 0, 2, 2)
-        )
+        new_image_list = cplcore.ImageList.load(my_fits_filename, dtype=cplcore.Type.DOUBLE, area=(0, 0, 2, 2))
 
         # Check loaded image structure and type
         assert len(new_image_list) == mock_image_list.shape[0]
@@ -572,9 +543,7 @@ Image nb 2 of 3 in imagelist
         plist1.append(prop1)
         imlist.append(img1)
         imlist.append(img2)
-        imlist.save(
-            "test_image.fits", plist1, cplcore.io.CREATE, dtype=cplcore.Type.INT
-        )
+        imlist.save("test_image.fits", plist1, cplcore.io.CREATE, dtype=cplcore.Type.INT)
         loaded = cplcore.ImageList.load("test_image.fits", cplcore.Type.INT, 0)
         assert loaded[0][0][0] == 1
         assert loaded[0].shape == (1, 3)
@@ -585,9 +554,7 @@ Image nb 2 of 3 in imagelist
         img3 = cplcore.Image([[5.5, 6.6, 7.7], [6.7, 8.9, 9.1]])
         imlist2 = cplcore.ImageList()
         imlist2.append(img3)
-        imlist2.save(
-            "test_image.fits", plist1, cplcore.io.EXTEND, dtype=cplcore.Type.DOUBLE
-        )
+        imlist2.save("test_image.fits", plist1, cplcore.io.EXTEND, dtype=cplcore.Type.DOUBLE)
         loaded = cplcore.ImageList.load("test_image.fits", cplcore.Type.DOUBLE, 1)
         assert loaded[0][0][0] == 5.5
         assert loaded[0][1][0] == 6.7
@@ -851,7 +818,7 @@ Image nb 2 of 3 in imagelist
     def test_swap_axis(self, cpl_image_fill_test_create):
         img1 = cpl_image_fill_test_create(10, 2 * 10)
         imlist1 = cplcore.ImageList()
-        for i in range(30):
+        for _ in range(30):
             imlist1.append(img1.duplicate())
 
         imlist1[0].reject(0, 0)
@@ -913,20 +880,19 @@ Image nb 2 of 3 in imagelist
             cplcore.ImageList.Collapse.MEDIAN_MEAN,
         ],
     )
-    @pytest.mark.parametrize(
-        "pixel_type", [cplcore.Type.INT, cplcore.Type.FLOAT, cplcore.Type.DOUBLE]
-    )
+    @pytest.mark.parametrize("pixel_type", [cplcore.Type.INT, cplcore.Type.FLOAT, cplcore.Type.DOUBLE])
     @pytest.mark.parametrize("size", [3, 5, 8])
     def test_collapse_sigclip(self, clip_mode, pixel_type, size):
-        import numpy as np
         from math import isclose
+
+        import numpy as np
 
         DBL_EPSILON = np.finfo(np.float64).eps
         FLT_EPSILON = np.finfo(np.float32).eps
         # recreate tests up until the cpl_imagelist_collapse_sigclip_create_test_one call (and the whole function
         # itself) from l129 in cpl_imagelist_basic-test.c
         imlist1 = cplcore.ImageList()
-        for i in range(size):
+        for _ in range(size):
             iimg = cplcore.Image.create_noise_uniform(10, 10, pixel_type, -100, 200)
             imlist1.append(iimg)
         # Start of cpl_imagelist_collapse_sigclip_create_test_one
@@ -938,9 +904,7 @@ Image nb 2 of 3 in imagelist
         jkeep = nsize
         for ikeep in reversed(range(1, nsize + 1)):
             keepfrac = (ikeep if ikeep == nsize else ikeep + 0.5) / nsize
-            clipped, im_map = imlist1.collapse_sigclip_create(
-                0.5, 1.5, keepfrac, clip_mode
-            )
+            clipped, im_map = imlist1.collapse_sigclip_create(0.5, 1.5, keepfrac, clip_mode)
             assert clipped.type == pixel_type
             assert clipped.width == nx
             assert clipped.height == ny
@@ -968,12 +932,7 @@ Image nb 2 of 3 in imagelist
                 tolerance = (
                     1
                     if pixel_type == cplcore.Type.INT
-                    else 150
-                    * (
-                        DBL_EPSILON
-                        if pixel_type == cplcore.Type.DOUBLE
-                        else FLT_EPSILON
-                    )
+                    else 150 * (DBL_EPSILON if pixel_type == cplcore.Type.DOUBLE else FLT_EPSILON)
                 )
                 assert average.width == clipped.width
                 assert average.height == clipped.height
@@ -981,9 +940,7 @@ Image nb 2 of 3 in imagelist
                     average_row = average[y]
                     clipped_row = clipped[y]
                     for x in range(average.width):
-                        assert isclose(
-                            average_row[x], clipped_row[x], abs_tol=tolerance
-                        )
+                        assert isclose(average_row[x], clipped_row[x], abs_tol=tolerance)
 
     def test_is_uniform(self):
         img1 = cplcore.Image([[1, 2, 3]])

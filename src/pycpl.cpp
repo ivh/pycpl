@@ -19,6 +19,7 @@
 #include <cpl_error.h>
 #include <cpl_init.h>
 #include <pybind11/pybind11.h>
+#include <pybind11/pytypes.h>
 
 #include "cplcore/error_bindings.hpp"
 #include "cplcore/filter_bindings.hpp"
@@ -50,7 +51,9 @@
 #include "hdrlcore/error_bindings.hpp"
 #include "hdrlcore/image_bindings.hpp"
 #include "hdrlcore/imagelist_bindings.hpp"
+#include "hdrlcore/pycpl_types.hpp"
 #include "hdrlcore/spectrum_bindings.hpp"
+#include "hdrlcore/value_bindings.hpp"
 #include "hdrldebug/types_bindings.hpp"
 #include "hdrlfunc/airmass_bindings.hpp"
 #include "hdrlfunc/barycorr_bindings.hpp"
@@ -70,6 +73,25 @@
 #include "hdrlfunc/strehl_bindings.hpp"
 
 namespace py = pybind11;
+
+namespace
+{
+// Runs while the module is torn down, before Py_FinalizeEx returns.
+void
+release_pycpl_cached_objects()
+{
+  try {
+    cpl::release_numpy_type_cache();
+    release_python_error_classes();
+    release_wcslib_error_class();
+    hdrl::core::release_numpy_type_cache();
+    release_hdrl_python_error_classes();
+  }
+  catch (...) {
+    // A capsule destructor must not throw into the interpreter.
+  }
+}
+}  // namespace
 
 /**
  * @brief Python-called code to bind all C++ modules to Python.
@@ -99,12 +121,9 @@ PYBIND11_MODULE(cpl, m)
   // Get library descriptions on import
   m.add_object(
       "DESCRIPTION",
-      py::str(std::string(cpl_get_description(CPL_DESCRIPTION_DEFAULT))),
-      "str : a string of version numbers of CPL and its "
-      "libraries.");
+      py::str(std::string(cpl_get_description(CPL_DESCRIPTION_DEFAULT))));
 
-  m.add_object("__version__", py::str(PYCPL_VERSION),
-               "str: package version string");
+  m.add_object("__version__", py::str(PYCPL_VERSION));
 
   // Initialise cpl needed for memory management on the C side. Will execute on
   // import
@@ -195,6 +214,10 @@ PYBIND11_MODULE(cpl, m)
   bind_hdrl_image(hdrlcore);
   bind_hdrl_imagelist(hdrlcore);
   bind_spectrum1d(hdrlcore);
+  bind_value(hdrlcore);
+  // bind_value publishes the submodule's name, "cpl.hdrl.core", which pickle
+  // cannot import; "hdrl.core" resolves through the hdrl/ shim, as with ESO's PyHDRL.
+  hdrlcore.attr("Value").attr("__module__") = "hdrl.core";
 
   py::module_ hdrlfunc = hdrl.def_submodule("func", R"pydoc(HDRL Functionalities submodule
 
@@ -225,4 +248,13 @@ PYBIND11_MODULE(cpl, m)
   Not intended for use by pipeline developers.
   )pydoc");
   bind_hdrl_types(hdrldebug);
+
+  // Drop cached py::objects before static destructors run (PIPE-13187).
+  py::cpp_function cleanup_callback([](py::handle weakref) -> void {
+    release_pycpl_cached_objects();
+    weakref.dec_ref();
+  });
+
+  // Intentionally leak the created weakref
+  (void)py::weakref(m, cleanup_callback).release();
 }

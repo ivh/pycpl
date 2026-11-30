@@ -30,6 +30,15 @@ namespace py = pybind11;
 void
 bind_flat(py::module& m)
 {
+  // Register result namedtuple once so signatures/docs can refer to hdrl.func.FlatResult
+  {
+    py::module_ col = py::module_::import("collections");
+    py::object flat_result =
+        col.attr("namedtuple")("FlatResult", "master contrib_map");
+    flat_result.attr("__module__") = "hdrl.func";
+    m.attr("FlatResult") = flat_result;
+  }
+
   py::class_<hdrl::func::Flat, std::shared_ptr<hdrl::func::Flat>> flat_class(
       m, "Flat", py::buffer_protocol());
 
@@ -150,7 +159,9 @@ bind_flat(py::module& m)
        ----------
 
        hdrl_data : hdrl.core.ImageList
-         The imagelist of images to combine into the master flat.
+         The imagelist of images to combine into the master flat. This input is
+         consumed: HDRL overwrites its images to reduce memory use, and its
+         contents are undefined after the call.
         
        collapse : hdrl.func.Collapse
          Specifies the collapsing algorithm to apply to `hdrl_data`.
@@ -161,15 +172,15 @@ bind_flat(py::module& m)
 
        Returns
        -------
-       namedtuple
-         The namedtuple FlatResult contains two output products: a master flat image (hdrl.core.Image) and 
-         a contribution map image (cpl.core.Image).
-         The respective products may be accessed via the attributes master and contrib_map.
-         If desired, the namedtuple can be converted to a dictionary using its ._asdict() method.
+       FlatResult
+         Namedtuple with a master flat image (``master``, hdrl.core.Image) and
+         a contribution map (``contrib_map``, cpl.core.Image).
+         Convert to a dictionary with ``._asdict()`` if needed.
 
        Notes
        -----
        See hdrl.func.Flat.Mode for descriptions of each algorithm.
+       Duplicate ``hdrl_data`` before calling compute if it is needed later.
 
       )docstring")
       .def_property_readonly("sizex", &hdrl::func::Flat::get_filter_size_x,

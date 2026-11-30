@@ -32,4 +32,7 @@ namespace py = pybind11;
  */
 void bind_errors(py::module& m);
 
+// Clear cached exception classes before interpreter shutdown (PIPE-13187).
+void release_python_error_classes();
+
 #endif  // PYCPL_ERROR_BINDINGS_HPP

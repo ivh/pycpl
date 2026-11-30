@@ -36,6 +36,28 @@ namespace py = pybind11;
 
 using size = cpl::core::size;
 
+namespace
+{
+py::slice
+make_slice_from_index_or_slice(const py::handle& obj, py::ssize_t dim)
+{
+  if (py::isinstance<py::slice>(obj)) {
+    return py::reinterpret_borrow<py::slice>(obj);
+  }
+  py::ssize_t i = 0;
+  try {
+    i = obj.cast<py::ssize_t>();
+  }
+  catch (const py::cast_error&) {
+    throw py::type_error("Expected index: 2 slices or indicies");
+  }
+  if (i < 0) {
+    i += dim;
+  }
+  return py::slice(py::int_(i), py::int_(i + 1), py::int_(1));
+}
+}  // namespace
+
 /**
  * Adapted from image_bindings.cpp image_from_python_matrix
  * TODO: Use a common constructor function like this for Image, Mask & Matrix.
@@ -1495,115 +1517,49 @@ bind_matrix(py::module& m)
       .def("__str__", &cpl::core::Matrix::dump)
       .def(
           "__getitem__",
-          [](cpl::core::Matrix& self,
-             size index) -> cpl::core::Matrix_iterator {
-            auto at_index =
-                index < 0 ? (self.end() + index) : (self.begin() + index);
+          [](cpl::core::Matrix& self, const py::object& index) -> py::object {
+            // Dispatch on the Python type. pybind11 3.1's arithmetic caster
+            // will attempt PyLong_AsLong on a slice in convert mode; combining
+            // that with iterator arithmetic would cause a segfault (see
+            // PIPE-13067).
+            if (py::isinstance<py::tuple>(index)) {
+              const auto spec = py::reinterpret_borrow<py::tuple>(index);
+              if (spec.size() != 2) {
+                throw py::type_error("Expected index: 2 slices or indicies");
+              }
+              const py::slice row_slice =
+                  make_slice_from_index_or_slice(spec[0], self.get_nrow());
+              const py::slice col_slice =
+                  make_slice_from_index_or_slice(spec[1], self.get_ncol());
+
+              py::ssize_t start_row = 0, stop_row = 0, step_row = 0, nrow = 0;
+              py::ssize_t start_col = 0, stop_col = 0, step_col = 0, ncol = 0;
+              if (!row_slice.compute(static_cast<py::ssize_t>(self.get_nrow()),
+                                     &start_row, &stop_row, &step_row, &nrow) ||
+                  !col_slice.compute(static_cast<py::ssize_t>(self.get_ncol()),
+                                     &start_col, &stop_col, &step_col, &ncol)) {
+                throw py::error_already_set();
+              }
+
+              return py::cast(self.extract(
+                  static_cast<size>(start_row), static_cast<size>(start_col),
+                  static_cast<size>(step_row), static_cast<size>(step_col),
+                  static_cast<size>(nrow), static_cast<size>(ncol)));
+            }
+
+            if (!PyIndex_Check(index.ptr())) {
+              throw py::type_error(
+                  "Expected index: integer or 2 slices or indicies");
+            }
+            size i = index.cast<size>();
+            auto at_index = i < 0 ? (self.end() + i) : (self.begin() + i);
             if (at_index >= self.end() || at_index < self.begin()) {
-              throw py::index_error(std::to_string(index));
-            } else {
-              return at_index;
+              throw py::index_error(std::to_string(i));
             }
+            return py::cast(at_index);
           },
-          py::keep_alive<0, 1>(), "Get matrix row via index")
-      // row then col slices
-      .def(
-          "__getitem__",
-          [](cpl::core::Matrix& self,
-             std::pair<py::object, py::object> spec) -> cpl::core::Matrix {
-            // The objects are expected to be either a slice of an integer
-            try {
-              size row_is_idx = spec.first.cast<size>();
-              spec.first = py::slice(row_is_idx, row_is_idx + 1, 1);
-            }
-            catch (const py::cast_error& /* exception */) {
-              // Assume it's already a slice from now on
-            }
-
-            try {
-              size row_is_idx = spec.second.cast<size>();
-              spec.second = py::slice(row_is_idx, row_is_idx + 1, 1);
-            }
-            catch (const py::cast_error& /*exception */) {
-              // Assume it's already a slice from now on
-            }
-
-            std::optional<size> start_row, start_col, stop_row, stop_col,
-                step_row, step_col;
-            try {
-              start_row = spec.first.attr("start").cast<std::optional<size>>();
-              start_col = spec.second.attr("start").cast<std::optional<size>>();
-              stop_row = spec.first.attr("stop").cast<std::optional<size>>();
-              stop_col = spec.second.attr("stop").cast<std::optional<size>>();
-              step_row = spec.first.attr("step").cast<std::optional<size>>();
-              step_col = spec.second.attr("step").cast<std::optional<size>>();
-            }
-            catch (...) {
-              throw py::type_error("Expected index: 2 slices or indicies");
-            }
-
-            if (!step_row.has_value()) {
-              step_row = {1};
-            }
-            if (!step_col.has_value()) {
-              step_col = {1};
-            }
-            // steps are now guaranteed to have a value
-
-            if (step_row == 0 || step_col == 0) {
-              throw py::value_error("Step size cannot be 0");
-            }
-
-            // Startingpoint is based on if the step is >0 or <0
-            if (!start_row.has_value()) {
-              start_row = {*step_row > 0 ? 0 : self.get_nrow() - 1};
-            }
-            if (!start_col.has_value()) {
-              start_col = {*step_col > 0 ? 0 : self.get_ncol() - 1};
-            }
-            // start indicies are now guaranteed to have a value
-
-            if (!stop_row.has_value()) {
-              stop_row = {*step_row > 0 ? self.get_nrow() : -1};
-            }
-
-            if (!stop_col.has_value()) {
-              stop_col = {*step_col > 0 ? self.get_ncol() : -1};
-            }
-            // all indicies are now guaranteed to have a value
-
-
-            // Negative indexing
-            if (*start_row < 0)
-              start_row = {*start_row + self.get_nrow()};
-            if (*start_col < 0)
-              start_col = {*start_col + self.get_ncol()};
-            if (*stop_row < 0)
-              stop_row = {*stop_row + self.get_nrow()};
-            if (*stop_col < 0)
-              stop_col = {*stop_col + self.get_ncol()};
-
-            if (*start_row < 0 || *start_row > self.get_nrow() ||
-                *start_col < 0 || *start_col > self.get_ncol() ||
-                *stop_row < 0 || *stop_row > self.get_nrow() || *stop_col < 0 ||
-                *stop_col > self.get_ncol()) {
-              throw py::index_error();
-            }
-
-            // Get a number of outputs
-            // contiguous = number of elements if only had step size of 1
-
-            // There should always be at least one element returned, so
-            // +1. Any further elements therefore require a multiple of
-            // stepsize +1 (hence -1) between *stop_row and *start_row.
-            // (hence rounded down / division)
-            size nrow = (abs(*stop_row - *start_row) - 1) / abs(*step_row) + 1;
-            size ncol = (abs(*stop_col - *start_col) - 1) / abs(*step_col) + 1;
-
-            return self.extract(*start_row, *start_col, *step_row, *step_col,
-                                nrow, ncol);
-          },
-          "Extract matrix values with slice")
+          py::keep_alive<0, 1>(),
+          "Get matrix row via index or extract a 2-D slice")
       .def("__repr__",
            [](const cpl::core::Matrix& self) -> std::string {
              std::ostringstream ss;

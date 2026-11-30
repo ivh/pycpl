@@ -84,7 +84,7 @@ class ResponseFitParameter
 {
  public:
   ResponseFitParameter(size_t radius, py::array fit_points, double wrange,
-                       py::tuple high_abs_regions);
+                       py::object high_abs_regions);
   hdrl_parameter* ptr();
   const hdrl_parameter* ptr() const;
 
@@ -158,7 +158,7 @@ class Response
 
   static ResponseFitParameter
   fit_parameter_create(size_t radius, py::array fit_points, double wrange,
-                       py::tuple high_abs_regions);
+                       py::object high_abs_regions);
 
   // Main computation method
   static ResponseResult compute(const hdrl::core::Spectrum1D& obs_s,

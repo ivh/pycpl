@@ -71,9 +71,10 @@ bind_dar(py::module& m)
            R"docstring(
                  Compute differential atmospheric refraction corrections.
                  
-                 This function corrects the pixel coordinates of all pixels of a given pixel table
-                 for differential atmospheric refraction (DAR). The algorithm computes the DAR offset
-                 for the wavelength difference with respect to the reference wavelength, and stores
+                 This function computes shifts for correcting an image for
+                 differential atmospheric refraction (DAR). The algorithm
+                 computes the DAR offset for the wavelength difference with
+                 respect to the reference wavelength, and stores
                  the shift in the coordinates, taking into account the instrument rotation angle on
                  the sky and the parallactic angle at the time of the observations.
                  
@@ -95,7 +96,7 @@ bind_dar(py::module& m)
                  
                  Notes
                  -----
-                 The resulting correction can be directly applied to the pixel table.
+                 The resulting correction can be directly applied to the image.
                  
                  The algorithm is based on Filippenko (1982, PASP, 94, 715) and uses the formula
                  from Owens which converts relative humidity to water vapor pressure.

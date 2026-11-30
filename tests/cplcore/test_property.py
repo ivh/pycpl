@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,11 +15,10 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
+import re
+import subprocess
 
 import pytest
-import subprocess
-import re
-
 from cpl import core as cplcore
 
 
@@ -34,7 +33,7 @@ class TestProperty:
         prop = cplcore.Property("named_property", cplcore.Type.BOOL)
         assert prop.type == cplcore.Type.BOOL
         assert prop.name == "named_property"
-        assert type(prop.value) == bool
+        assert type(prop.value) is bool
         assert prop.comment is None
 
     def test_constructor_int(self):
@@ -83,25 +82,29 @@ class TestProperty:
         assert prop.type == cplcore.Type.STRING
         assert prop.name == "named_property"
         assert prop.comment is None
-        assert (
-            prop.value
-            == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
-        )
+        assert prop.value == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
 
     def test_preset_complex(self):
-        prop = cplcore.Property(
-            "named_property", cplcore.Type.DOUBLE_COMPLEX, 18920.1982 - 19823.123j
-        )
+        prop = cplcore.Property("named_property", cplcore.Type.DOUBLE_COMPLEX, 18920.1982 - 19823.123j)
         assert prop.type == cplcore.Type.DOUBLE_COMPLEX
         assert prop.name == "named_property"
         assert prop.comment is None
         assert prop.value == 18920.1982 - 19823.123j
 
     def test_inference_long(self):
-        # Long is default for python ints
+        # Long is default for python ints. pybind11 3.1's variant caster would
+        # otherwise pick double first (PIPE-13067).
         prop = cplcore.Property("long", 1002)
         assert prop.type == cplcore.Type.LONG
         assert prop.name == "long"
+        assert prop.value == 1002
+        assert type(prop.value) is int
+
+    def test_inference_numpy_integer_is_long(self):
+        import numpy as np
+
+        prop = cplcore.Property("nplong", np.int64(1002))
+        assert prop.type == cplcore.Type.LONG
         assert prop.value == 1002
 
     def test_inference_bool(self):
@@ -109,7 +112,7 @@ class TestProperty:
         assert prop.type == cplcore.Type.BOOL
         assert prop.name == "boolean"
         assert prop.value
-        assert type(prop.value) == bool
+        assert type(prop.value) is bool
 
     def test_inference_double(self):
         # Double is default for python floats
@@ -132,9 +135,7 @@ class TestProperty:
         assert prop.value == (2056.22 + 63.4j)
 
     def test_commented_int(self):
-        prop = cplcore.Property(
-            "named_property", cplcore.Type.INT, -15, "another comment"
-        )
+        prop = cplcore.Property("named_property", cplcore.Type.INT, -15, "another comment")
         assert prop.type == cplcore.Type.INT
         assert prop.name == "named_property"
         assert prop.comment == "another comment"
@@ -150,10 +151,7 @@ class TestProperty:
         assert prop.type == cplcore.Type.STRING
         assert prop.name == "named_property"
         assert prop.comment == "another comment"
-        assert (
-            prop.value
-            == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
-        )
+        assert prop.value == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
 
     def test_commented_complex(self):
         prop = cplcore.Property(
@@ -221,10 +219,7 @@ class TestProperty:
         assert prop.type == cplcore.Type.STRING
         assert prop.name == "named_property"
         assert prop.comment is None
-        assert (
-            prop.value
-            == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
-        )
+        assert prop.value == r"\'\'\"n,z+C<sNIU{e;g3uS!\t+,dDNu70d]!{#\R\"d+(>.iy}@s02@kj!C3>m)\nmxi yZOK7"
 
     def test_set_complex(self):
         prop = cplcore.Property("named_property", cplcore.Type.DOUBLE_COMPLEX)
@@ -343,9 +338,7 @@ class TestProperty:
 
         img1.save("test_image.fits", plist1, cplcore.io.CREATE)
 
-        loaded_mask = cplcore.Image.load(
-            "test_image.fits", dtype=cplcore.Type.INT, extension=0
-        )
+        loaded_mask = cplcore.Image.load("test_image.fits", dtype=cplcore.Type.INT, extension=0)
 
         assert loaded_mask[1][1] == 5
         assert loaded_mask.shape == (3, 3)
@@ -357,9 +350,7 @@ class TestProperty:
         img2[0][0] = 2.5
         img2.save("test_image.fits", cplcore.PropertyList(), cplcore.io.EXTEND)
 
-        loaded_image = cplcore.Image.load(
-            "test_image.fits", cplcore.Type.UNSPECIFIED, extension=1
-        )
+        loaded_image = cplcore.Image.load("test_image.fits", cplcore.Type.UNSPECIFIED, extension=1)
         assert loaded_image[0][0] == 2.5
         assert loaded_image.shape == (2, 2)
         os.remove("test_image.fits")
@@ -389,7 +380,7 @@ class TestProperty:
 	value  : 91023.2
 """  # noqa
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
 

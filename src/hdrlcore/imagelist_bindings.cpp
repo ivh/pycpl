@@ -43,7 +43,7 @@ bind_hdrl_imagelist(py::module& m)
 
   imagelist_class.doc() = R"docstring(
       A hdrl.core.ImageList is an HDRL imagelist containing a list of equally dimensioned HDRL Images. The API is similar
-      to cpl.core.Imagelist and simple arithmetic and collapse operations propagate errors linearly. It follows 0-indexing
+      to cpl.core.ImageList and simple arithmetic and collapse operations propagate errors linearly. It follows 0-indexing
       and must have the same pixel type.
 
       Parameters
@@ -272,7 +272,10 @@ bind_hdrl_imagelist(py::module& m)
         )pydoc")
       .def("__getitem__",
            [](hdrl::core::ImageList& self, int index) {
-             if (index > self.get_size() || index < 0) {
+             if (index < 0) {
+               index += self.get_size();
+             }
+             if (index >= self.get_size() || index < 0) {
                throw py::index_error("ImageList index out of range");
              }
              return self.get_at(index);
@@ -530,7 +533,7 @@ bind_hdrl_imagelist(py::module& m)
           py::arg("himg"), R"pydoc(
         Add an Image to this ImageList. Modified in place.
 
-        The input image must have the same size as those in this Imagelist, the input image is added elementwise to each image in this list.
+        The input image must have the same size as those in this ImageList, the input image is added elementwise to each image in this list.
 
         Parameters
         ----------
@@ -549,7 +552,7 @@ bind_hdrl_imagelist(py::module& m)
           py::arg("himg"), R"pydoc(
         Subtract an Image from this ImageList. Modified in place.
 
-        The input image must have the same size as those in this Imagelist, each image in this list is subtracted elementwise by the input image.
+        The input image must have the same size as those in this ImageList, each image in this list is subtracted elementwise by the input image.
 
         Parameters
         ----------
@@ -568,7 +571,7 @@ bind_hdrl_imagelist(py::module& m)
           py::arg("himg"), R"pydoc(
         Multiply this ImageList by an Image. Modified in place.
 
-        The input image must have the same size as those in this Imagelist, each image in this list is multiplied elementwise by the input image.
+        The input image must have the same size as those in this ImageList, each image in this list is multiplied elementwise by the input image.
 
         Parameters
         ----------
@@ -587,7 +590,7 @@ bind_hdrl_imagelist(py::module& m)
           py::arg("himg"), R"pydoc(
         Divide this ImageList by an Image. Modified in place.
 
-        The input image must have the same size as those in this Imagelist, each image in this list is divided elementwise by the input image.
+        The input image must have the same size as those in this ImageList, each image in this list is divided elementwise by the input image.
 
         Parameters
         ----------

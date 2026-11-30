@@ -23,13 +23,13 @@ import cpl
 ### Numpy array compatible objects
 Some CPL objects can be converted to numpy arrays, for example
 ```python
-im=cpl.core.Image([[1,2,3],[4,5,6]])
+im = cpl.core.Image([[1, 2, 3], [4, 5, 6]])
 as_arr = np.array(im)
 ```
 ### Error handling
 CPL functions may raiseemit CPL specific error codes. PyCPL will throw any detected error codes as a custom exception. For example:
 ```python
-mask = cpl.core.Mask(-3,-3) # Raises IllegalInputError
+mask = cpl.core.Mask(-3, -3)  # Raises IllegalInputError
 ```
 
 The custom PyCPL exceptions are part of the submodule `cpl.core`. The following is the list of custom PyCPL exceptions and their respective base classes:
@@ -54,14 +54,14 @@ The custom PyCPL exceptions are part of the submodule `cpl.core`. The following 
 These exceptions can be caught via their PyCPL name or their Python base class name:
 ```python
 try:
-    cpl.core.Mask(-3,-3)
+    cpl.core.Mask(-3, -3)
 except cpl.core.IllegalInputError:
     print("Mask failed to build due to negative indices")
 ```
 or
 ```python
 try:
-    cpl.core.Mask(-3,-3)
+    cpl.core.Mask(-3, -3)
 except ValueError:
     print("Mask failed to build due to negative indices")
 ```
@@ -83,7 +83,7 @@ fromScratch.append(frameWithParameters)
 ```
 Or imported from a .sof (Set of Frames) file:
 ```python
-fromSOF= cpl.ui.FrameSet("/path/to/frameset.sof")
+fromSOF = cpl.ui.FrameSet("/path/to/frameset.sof")
 firstFrame = frameSOF[0]
 ```
 
@@ -108,7 +108,7 @@ The following instructions are directed towards developers and experienced users
 ### Software prerequisites
 
 * cpl >= 7.4
-* python >= 3.9
+* python >= 3.10
 * Python development headers 
     * package python3-devel (On Fedora, Red Hat, CentOS, etc.)
     * package python3-dev (On Ubuntu, Debian, etc.)
@@ -131,7 +131,7 @@ In general the preferred method of installing pybind11 is to use using `pip`.
 #### Installing CPL
 
 In order to install PyCPL an installation of CPL, including the development files are needed. A compatible, public version can be obtained from
-the ESO repositories as RPM or MacPorts package. To setup the ESO repositories follow the instructions for [RPM packages](https://www.eso.org/sci/software/pipelines/installation/rpm.html) and [MacPorts packages](https://www.eso.org/sci/software/pipelines/installation/macports.html) respectively. CPL can also be installed from the public source packages which can be obtained from the [CPL download page](https://www.eso.org/sci/software/cpl/download.html).
+the ESO repositories as RPM package. To setup the ESO repositories follow the instructions for [RPM packages](https://www.eso.org/sci/software/pipelines/installation/rpm.html). CPL can also be installed from the public source packages which can be obtained from the [CPL download page](https://www.eso.org/sci/software/cpl/download.html).
 
  For developers development versions of CPL are also available from the ESO [GitLab](https://gitlab.eso.org) repositories (**ESO internal access only**). Building CPL from a checked out working copy requires additional (build-time) dependencies, like the GNU autotools (autoconf, automake and libtool) and the libltdl development package, to be installed.
 
@@ -141,15 +141,11 @@ The typical installation process is the following, when installing:
   ```shell
   sudo dnf install cpl-devel
   ```
-* from the ESO MacPorts repositories:
-  ```shell
-  sudo port install cpl
-  ```
 * from a public release tar archive:
   ```shell
   tar -zxvf cpl-7.4.tar.gz
   cd cpl-7.4
-  ./configure --prefix=/usr/local --with-cfitsio=/usr/local --with-wcslib=/usr/local --with-fftw=/usr/local
+  ./configure --prefix=/usr/local --with-system-cext=no --with-cfitsio=/usr/local --with-wcslib=/usr/local --with-fftw=/usr/local
   make
   sudo make install
   ``` 
@@ -176,11 +172,11 @@ For production use, public PyCPL source distribution (sdist) packages are availa
 
 * User-space installation, no venv/conda:
   ```shell
-  python3 -m pip install --user -U pycpl-1.0.0.tar.gz
+  python3 -m pip install --user -U pycpl-1.0.4.tar.gz
   ```
 * Installation inside a Python 3 venv/conda environment:
   ```shell
-  python3 -m pip install -U pycpl-1.0.0.tar.gz
+  python3 -m pip install -U pycpl-1.0.4.tar.gz
   ```
 
 Developers and contributors rather should clone the PyCPL repository from the ESO GitLab (**ESO internal access only!**) to obtain the
@@ -200,7 +196,7 @@ Then, for installing PyCPL from within the source tree (from an unpacked source 
   ```
 pip will automatically install the required Python dependencies (astropy, numpy, pybind11, setuptools).
 
-Environment variables may be required if your CPL installation is not in its expected location. The CPL installation will be found automatically, if it is installed in the system using RPM or MacPorts packages. For manual installations it is safe to assume that the installation directory of CPL must be set explicitly. Non-default locations can be set with the environment variables `CPL_ROOT` **or** `CPLDIR`. If both variables are set, `CPL_ROOT` takes precedence.
+Environment variables may be required if your CPL installation is not in its expected location. The CPL installation will be found automatically, if it is installed in the system using RPM packages. For manual installations it is safe to assume that the installation directory of CPL must be set explicitly. Non-default locations can be set with the environment variables `CPL_ROOT` **or** `CPLDIR`. If both variables are set, `CPL_ROOT` takes precedence.
 
 When environment variables like `CPLDIR` need to be used the installation commands become
 * User-space pip install, no venv/conda:
@@ -328,7 +324,7 @@ This serves as an built-in shared pointer, and in fact for some of the objects t
 In binding `cpl_parameter` a few issues arose regarding the creation of parameters of specific datatypes. The initial plan was to use template classes as they were thought to automatically use the datatype of the template variable during construction. However this is not the case: as templates are meant to be placeholders for type to use at compile time: and as such the compiler needs to know what to replace it with at compile time. Template classes can technically be used but are cumbersome and are ultimately pointless, as each template type for the class needs to not only be declared for binding, but also must be under a different class name. For example:
 ```c++
 template<typename T>
-void declare_array(py::module &m, std::string &typestr) {
+void declare_array(py::module_ &m, std::string &typestr) {
     using Class = Array2D<T>;
     std::string pyclass_name = std::string("Array2D") + typestr;
     py::class_<Class>(m, pyclass_name.c_str(), py::buffer_protocol(), py::dynamic_attr())

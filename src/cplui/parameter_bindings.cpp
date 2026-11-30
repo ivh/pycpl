@@ -25,6 +25,7 @@
 #include <pybind11/stl.h>
 
 #include "cplui/parameter.hpp"
+#include "cplui/parameter_value_conversion.hpp"  // IWYU pragma: keep, avoid clangd false positive
 #include "cplui/parameterlist.hpp"
 #include "dump_handler.hpp"
 #include "path_conversion.hpp"  // IWYU pragma: keep, avoid clangd false positive

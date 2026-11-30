@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,12 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import numpy as np
-import pytest
-
 import cpl.core
 import cpl.drs
-
+import numpy as np
+import pytest
 
 skeys = ["CTYPE1", "CTYPE2"]
 skeys_tab = ["TCTYP3", "TCTYP5"]
@@ -487,39 +485,20 @@ radec = [
 @pytest.fixture(scope="session", autouse=True)
 def wcs_instance(request):
     allprops = [cpl.core.Property("EXPTIME", cpl.core.Type.DOUBLE, 0.0)]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.STRING, val)
-        for key, val in zip(skeys, svals)
-    ]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.DOUBLE, val)
-        for key, val in zip(dkeys, dvals)
-    ]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.INT, val) for key, val in zip(ikeys, ivals)
-    ]
+    allprops += [cpl.core.Property(key, cpl.core.Type.STRING, val) for key, val in zip(skeys, svals)]
+    allprops += [cpl.core.Property(key, cpl.core.Type.DOUBLE, val) for key, val in zip(dkeys, dvals)]
+    allprops += [cpl.core.Property(key, cpl.core.Type.INT, val) for key, val in zip(ikeys, ivals)]
     proplist = cpl.core.PropertyList(allprops)
-    wcs = cpl.drs.WCS(proplist)
-    return wcs
+    return cpl.drs.WCS(proplist)
 
 
 @pytest.fixture(scope="session", autouse=True)
 def platesol_proplist(request):
     allprops = [cpl.core.Property("EXPTIME", cpl.core.Type.DOUBLE, 0.0)]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.DOUBLE, val)
-        for key, val in zip(dkeys, dvals2)
-    ]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.STRING, val)
-        for key, val in zip(skeys, svals2)
-    ]
-    allprops += [
-        cpl.core.Property(key, cpl.core.Type.INT, val)
-        for key, val in zip(ikeys, ivals2)
-    ]
-    proplist = cpl.core.PropertyList(allprops)
-    return proplist
+    allprops += [cpl.core.Property(key, cpl.core.Type.DOUBLE, val) for key, val in zip(dkeys, dvals2)]
+    allprops += [cpl.core.Property(key, cpl.core.Type.STRING, val) for key, val in zip(skeys, svals2)]
+    allprops += [cpl.core.Property(key, cpl.core.Type.INT, val) for key, val in zip(ikeys, ivals2)]
+    return cpl.core.PropertyList(allprops)
 
 
 @pytest.fixture(scope="session", autouse=True)

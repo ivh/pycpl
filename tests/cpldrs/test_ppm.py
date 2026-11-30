@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -17,11 +17,9 @@
 import copy
 import math
 
+import cpl
 import numpy as np
 import pytest
-
-import cpl
-
 
 buffer = [
     96.807119,
@@ -270,12 +268,8 @@ class TestPPM:
         # Match 8 identical points
         return_tuple = cpl.drs.ppm.match_points(data, 4, 1, pattern, 3, 0, 0.1, 1)
         assert return_tuple.matches == [0, 1, 2, 3, 4, 5, 6, 7]
-        assert return_tuple.mdata == cpl.core.Matrix(
-            [0, 9, 9, 1, 1, 5, 2, 3, 9, 0, 9, 0, 3, 4, 1, 7], 2
-        )
-        assert return_tuple.mpattern == cpl.core.Matrix(
-            [0, 9, 9, 1, 1, 5, 2, 3, 9, 0, 9, 0, 3, 4, 1, 7], 2
-        )
+        assert return_tuple.mdata == cpl.core.Matrix([0, 9, 9, 1, 1, 5, 2, 3, 9, 0, 9, 0, 3, 4, 1, 7], 2)
+        assert return_tuple.mpattern == cpl.core.Matrix([0, 9, 9, 1, 1, 5, 2, 3, 9, 0, 9, 0, 3, 4, 1, 7], 2)
         assert return_tuple.lin_scale == 1.0
         assert return_tuple.lin_angle == 0.0
 
@@ -285,38 +279,28 @@ class TestPPM:
         data = copy.deepcopy(pattern)
         # Trying to match 3 identical points
 
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            data, 3, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(data, 3, 1, pattern, 3, 0, 0.1, 1)
         assert len(matches) == 3
         assert mpattern.width == 3
         # scale points by 2
         data.multiply_scalar(2)
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            data, 3, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(data, 3, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 3
         assert len(matches) == 3
         # Rotate data points by +45 degrees
-        rotate = cpl.core.Matrix(
-            [
-                [math.sqrt(2) / 2, -math.sqrt(2) / 2],
-                [math.sqrt(2) / 2, math.sqrt(2) / 2],
-            ]
-        )
+        rotate = cpl.core.Matrix([
+            [math.sqrt(2) / 2, -math.sqrt(2) / 2],
+            [math.sqrt(2) / 2, math.sqrt(2) / 2],
+        ])
         rdata = rotate @ data
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            rdata, 3, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(rdata, 3, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 3
         assert len(matches) == 3
         assert math.isclose(lin_scale, 2.0)
         assert math.isclose(lin_angle, 45)
         # Shift data points by some vector
         rdata.add_scalar(-15)
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            rdata, 3, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(rdata, 3, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 3
         assert len(matches) == 3
         assert math.isclose(lin_scale, 2.0)
@@ -326,17 +310,13 @@ class TestPPM:
         pattern = cpl.core.Matrix([[0, 9, 9, 1, 1, 5, 2, 3], [9, 0, 9, 0, 3, 4, 1, 7]])
         data = copy.deepcopy(pattern)
         # Match 8 identical points
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            data, 4, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(data, 4, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 8
         assert len(matches) == 8
         # Remove a point from data
         rdata = copy.deepcopy(data)
         rdata.erase_columns(6, 1)
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            rdata, 4, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(rdata, 4, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 7
         assert len(matches) == 8
         assert math.isclose(lin_angle, 0)
@@ -346,19 +326,15 @@ class TestPPM:
         # cpl_test_eq(cpl_array_count_invalid(matches), 1);
 
         # Rotate data points by -27 degrees
-        rotate = cpl.core.Matrix(
+        rotate = cpl.core.Matrix([
+            [math.cos(-27.0 / 180.0 * math.pi), -math.sin(-27.0 / 180.0 * math.pi)],
             [
-                [math.cos(-27.0 / 180.0 * math.pi), -math.sin(-27.0 / 180.0 * math.pi)],
-                [
-                    math.sin(-27.0 / 180.0 * math.pi),
-                    math.cos(-27.0 / 180.0 * math.pi),
-                ],
-            ]
-        )
+                math.sin(-27.0 / 180.0 * math.pi),
+                math.cos(-27.0 / 180.0 * math.pi),
+            ],
+        ])
         rdata = rotate @ data
-        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
-            rdata, 4, 1, pattern, 3, 0, 0.1, 1
-        )
+        matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(rdata, 4, 1, pattern, 3, 0, 0.1, 1)
         assert mpattern.width == 8
         assert len(matches) == 8
         assert math.isclose(lin_angle, -27)
@@ -377,12 +353,10 @@ class TestPPM:
         data = copy.deepcopy(pattern)
         pattern.erase_columns(70, 30)
         data.multiply_scalar(2.35)
-        rotate = cpl.core.Matrix(
-            [
-                [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
-                [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
-            ]
-        )
+        rotate = cpl.core.Matrix([
+            [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
+            [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
+        ])
         rdata = rotate @ data
         matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
             rdata, 20, 1, pattern, 10, 0, 0.1, 0.1
@@ -414,12 +388,10 @@ class TestPPM:
         data = copy.deepcopy(pattern)
         pattern.erase_columns(npattern, ndata - npattern)
         data.multiply_scalar(2.35)
-        rotate = cpl.core.Matrix(
-            [
-                [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
-                [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
-            ]
-        )
+        rotate = cpl.core.Matrix([
+            [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
+            [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
+        ])
         rdata = rotate @ data
         matches, mdata, mpattern, lin_scale, lin_angle = cpl.drs.ppm.match_points(
             rdata, ndata, 1, pattern, npattern, 0, 0.1, 0.1
@@ -462,12 +434,10 @@ class TestPPM:
         data.erase_columns(ndata, npattern - ndata)
         data.multiply_scalar(2.35)
 
-        rotate = cpl.core.Matrix(
-            [
-                [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
-                [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
-            ]
-        )
+        rotate = cpl.core.Matrix([
+            [math.cos(95.0 / 180.0 * math.pi), -math.sin(95.0 / 180.0 * math.pi)],
+            [math.sin(95.0 / 180.0 * math.pi), math.cos(95.0 / 180.0 * math.pi)],
+        ])
 
         rdata = rotate @ data
 
@@ -550,15 +520,11 @@ class TestPPM:
 
         # ndata too large
         with pytest.raises(cpl.core.AccessOutOfRangeError):
-            _ = cpl.drs.ppm.match_points(
-                data, ndata + 1, 1, pattern, npattern, 0, 0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata + 1, 1, pattern, npattern, 0, 0.1, 0.1)
 
         # npattern too large
         with pytest.raises(cpl.core.AccessOutOfRangeError):
-            _ = cpl.drs.ppm.match_points(
-                data, ndata, 1, pattern, npattern + 1, 0, 0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata, 1, pattern, npattern + 1, 0, 0.1, 0.1)
 
         # npattern too small
         with pytest.raises(cpl.core.IllegalInputError):
@@ -566,35 +532,25 @@ class TestPPM:
 
         # err_data and err_pattern non-positive
         with pytest.raises(cpl.core.IllegalInputError):
-            _ = cpl.drs.ppm.match_points(
-                data, ndata, 0.0, pattern, npattern, 0.0, 0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata, 0.0, pattern, npattern, 0.0, 0.1, 0.1)
 
         # tolerance negative
         with pytest.raises(cpl.core.IllegalInputError):
-            _ = cpl.drs.ppm.match_points(
-                data, ndata, 1.0, pattern, npattern, 0.0, -0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata, 1.0, pattern, npattern, 0.0, -0.1, 0.1)
 
         # radius negative
         with pytest.raises(cpl.core.IllegalInputError):
-            _ = cpl.drs.ppm.match_points(
-                data, ndata, 1.0, pattern, npattern, 0.0, 0.1, -0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata, 1.0, pattern, npattern, 0.0, 0.1, -0.1)
+
+        twobytwo = cpl.core.Matrix.zeros(2, 2)
 
         # Too few columns in data
         with pytest.raises(cpl.core.IllegalInputError):
-            twobytwo = cpl.core.Matrix.zeros(2, 2)
-            _ = cpl.drs.ppm.match_points(
-                twobytwo, ndata, 1, pattern, npattern, 0, 0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(twobytwo, ndata, 1, pattern, npattern, 0, 0.1, 0.1)
 
         # Too few columns in pattern
         with pytest.raises(cpl.core.IllegalInputError):
-            twobytwo = cpl.core.Matrix.zeros(2, 2)
-            _ = cpl.drs.ppm.match_points(
-                data, ndata, 1, twobytwo, npattern, 0, 0.1, 0.1
-            )
+            _ = cpl.drs.ppm.match_points(data, ndata, 1, twobytwo, npattern, 0, 0.1, 0.1)
 
     # Test the case where peaks and lines are identical
     def test_match_positions_identical(self):
@@ -626,147 +582,143 @@ class TestPPM:
 
     # Real life scenario example test
     def test_match_positions_real(self):
-        peaks = cpl.core.Vector(
-            [
-                686.772,
-                973.745,
-                1140.69,
-                1184.02,
-                1219.17,
-                1236.48,
-                1262.11,
-                1273.67,
-                1289.98,
-                1332.57,
-                1371.65,
-                1402.06,
-                1425.62,
-                1464.21,
-                1479.52,
-                1562.45,
-                1583.41,
-                1636.00,
-                1678.33,
-                1699.17,
-                1730.06,
-                1899.42,
-                1981.58,
-                2002.91,
-                2094.64,
-                2151.58,
-                2306.59,
-                2333.43,
-                2346.61,
-                2384.20,
-                2390.81,
-                2711.13,
-                2823.12,
-                2852.02,
-                2866.53,
-                2965.52,
-                2998.58,
-                3051.23,
-                3060.80,
-                3093.66,
-                3129.96,
-                3155.82,
-                3195.60,
-                3217.07,
-                3233.23,
-                3268.28,
-                3278.29,
-                3284.29,
-                3305.73,
-                3324.35,
-                3379.01,
-                3386.96,
-                3445.52,
-                3455.10,
-                3498.60,
-                3684.23,
-                3727.32,
-                3742.57,
-                3807.69,
-                3828.57,
-                3997.14,
-            ]
-        )
-        lines = cpl.core.Vector(
-            [
-                5400.56,
-                5764.42,
-                5820.16,
-                5852.49,
-                5872.83,
-                5881.90,
-                5901.41,
-                5944.83,
-                5975.12,
-                6030.00,
-                6074.34,
-                6096.16,
-                6128.45,
-                6143.06,
-                6163.59,
-                6217.28,
-                6266.50,
-                6304.79,
-                6332.77,
-                6382.99,
-                6402.25,
-                6506.53,
-                6532.88,
-                6598.95,
-                6652.09,
-                6678.28,
-                6717.04,
-                6929.47,
-                7024.05,
-                7032.41,
-                7051.29,
-                7059.11,
-                7173.94,
-                7245.17,
-                7438.90,
-                7472.44,
-                7488.87,
-                7535.77,
-                7544.04,
-                7943.18,
-                8082.46,
-                8118.55,
-                8136.41,
-                8259.38,
-                8266.08,
-                8300.33,
-                8365.75,
-                8377.51,
-                8418.43,
-                8463.36,
-                8495.36,
-                8544.70,
-                8571.35,
-                8591.26,
-                8634.65,
-                8647.04,
-                8654.38,
-                8680.79,
-                8704.11,
-                8771.66,
-                8781.97,
-                8853.87,
-                8865.70,
-                8919.50,
-                9148.67,
-                9201.76,
-                9220.47,
-                9300.85,
-                9326.51,
-                9425.38,
-                9534.16,
-                9665.42,
-            ]
-        )
+        peaks = cpl.core.Vector([
+            686.772,
+            973.745,
+            1140.69,
+            1184.02,
+            1219.17,
+            1236.48,
+            1262.11,
+            1273.67,
+            1289.98,
+            1332.57,
+            1371.65,
+            1402.06,
+            1425.62,
+            1464.21,
+            1479.52,
+            1562.45,
+            1583.41,
+            1636.00,
+            1678.33,
+            1699.17,
+            1730.06,
+            1899.42,
+            1981.58,
+            2002.91,
+            2094.64,
+            2151.58,
+            2306.59,
+            2333.43,
+            2346.61,
+            2384.20,
+            2390.81,
+            2711.13,
+            2823.12,
+            2852.02,
+            2866.53,
+            2965.52,
+            2998.58,
+            3051.23,
+            3060.80,
+            3093.66,
+            3129.96,
+            3155.82,
+            3195.60,
+            3217.07,
+            3233.23,
+            3268.28,
+            3278.29,
+            3284.29,
+            3305.73,
+            3324.35,
+            3379.01,
+            3386.96,
+            3445.52,
+            3455.10,
+            3498.60,
+            3684.23,
+            3727.32,
+            3742.57,
+            3807.69,
+            3828.57,
+            3997.14,
+        ])
+        lines = cpl.core.Vector([
+            5400.56,
+            5764.42,
+            5820.16,
+            5852.49,
+            5872.83,
+            5881.90,
+            5901.41,
+            5944.83,
+            5975.12,
+            6030.00,
+            6074.34,
+            6096.16,
+            6128.45,
+            6143.06,
+            6163.59,
+            6217.28,
+            6266.50,
+            6304.79,
+            6332.77,
+            6382.99,
+            6402.25,
+            6506.53,
+            6532.88,
+            6598.95,
+            6652.09,
+            6678.28,
+            6717.04,
+            6929.47,
+            7024.05,
+            7032.41,
+            7051.29,
+            7059.11,
+            7173.94,
+            7245.17,
+            7438.90,
+            7472.44,
+            7488.87,
+            7535.77,
+            7544.04,
+            7943.18,
+            8082.46,
+            8118.55,
+            8136.41,
+            8259.38,
+            8266.08,
+            8300.33,
+            8365.75,
+            8377.51,
+            8418.43,
+            8463.36,
+            8495.36,
+            8544.70,
+            8571.35,
+            8591.26,
+            8634.65,
+            8647.04,
+            8654.38,
+            8680.79,
+            8704.11,
+            8771.66,
+            8781.97,
+            8853.87,
+            8865.70,
+            8919.50,
+            9148.67,
+            9201.76,
+            9220.47,
+            9300.85,
+            9326.51,
+            9425.38,
+            9534.16,
+            9665.42,
+        ])
         reference_matches = [
             (1140.69, 5975.12),
             (1184.02, 6030.00),
@@ -827,20 +779,14 @@ class TestPPM:
             (3807.69, 9300.85),
             (3828.57, 9326.51),
         ]
-        matched_positions = cpl.drs.ppm.match_positions(
-            peaks, lines, 1.1875, 1.3125, 0.1
-        )
+        matched_positions = cpl.drs.ppm.match_positions(peaks, lines, 1.1875, 1.3125, 0.1)
         assert len(matched_positions[0]) == len(reference_matches)
 
         epsilon = 100.0 * np.finfo(np.float64).eps
         reference_matches_x = [pos[0] for pos in reference_matches]
         reference_matches_y = [pos[1] for pos in reference_matches]
-        assert list(matched_positions.x) == pytest.approx(
-            reference_matches_x, abs=epsilon
-        )
-        assert list(matched_positions.y) == pytest.approx(
-            reference_matches_y, abs=epsilon
-        )
+        assert list(matched_positions.x) == pytest.approx(reference_matches_x, abs=epsilon)
+        assert list(matched_positions.y) == pytest.approx(reference_matches_y, abs=epsilon)
 
     def test_match_positions_less_than_4_peaks(self):
         peaks = cpl.core.Vector(positions[2:5])

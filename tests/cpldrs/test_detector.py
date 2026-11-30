@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,18 +14,18 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import cpl
-import pytest
 import os
+
+import cpl
 import numpy as np
+import pytest
 
 IMAGESZ2 = 100
 
 
 @pytest.fixture
 def test_image_small(request):  # Create test image with different types
-    im = cpl.core.Image.create_noise_uniform(10, 20, request.param, 10, 20)
-    return im
+    return cpl.core.Image.create_noise_uniform(10, 20, request.param, 10, 20)
 
 
 test_dir = os.path.dirname(os.path.realpath(__file__))
@@ -107,10 +107,7 @@ class TestDetector:
     )
     def test_interpolate_rejected_all_rejected(self, test_image_small):
         test_image_small.bpm = ~test_image_small.bpm
-        assert (
-            test_image_small.count_rejected()
-            == test_image_small.width * test_image_small.height
-        )
+        assert test_image_small.count_rejected() == test_image_small.width * test_image_small.height
         with pytest.raises(cpl.core.DataNotFoundError):
             cpl.drs.detector.interpolate_rejected(test_image_small)
 
@@ -131,10 +128,7 @@ class TestDetector:
         # Mark a single pixel in the top right corner good
         test_image_small.bpm[-1][-1] = False
         # Check that there are n_pixels - 1 bad pixels
-        assert (
-            test_image_small.count_rejected()
-            == test_image_small.height * test_image_small.width - 1
-        )
+        assert test_image_small.count_rejected() == test_image_small.height * test_image_small.width - 1
         # Store pixel value of the single good pixel for later comparison.
         good_pixel_value = test_image_small[-1][-1]
         # Interpolate the bad pixels
@@ -152,13 +146,11 @@ class TestDetector:
                     atol = np.finfo(np.complex128).eps
                 if test_image_small.type == cpl.core.Type.FLOAT_COMPLEX:
                     atol = np.finfo(np.complex64).eps
-                assert np.isclose(
-                    test_image_small[ypos][xpos], good_pixel_value, atol=atol
-                )
+                assert np.isclose(test_image_small[ypos][xpos], good_pixel_value, atol=atol)
 
     # The validation noise values are obtained by running through the CPL tests
     @pytest.mark.parametrize(
-        "file,validation_noise, validation_err",
+        ("file", "validation_noise", "validation_err"),
         [
             (
                 f"{test_dir}/test_images/detector_test_image_double.fits",
@@ -191,7 +183,7 @@ class TestDetector:
 
     # The validation bias values are obtained by running through the CPL tests
     @pytest.mark.parametrize(
-        "file,validation_bias, validation_err",
+        ("file", "validation_bias", "validation_err"),
         [
             (
                 os.path.join(test_dir, "test_images/detector_test_image_double.fits"),
@@ -224,7 +216,7 @@ class TestDetector:
 
     # The validation bias values are averages obtained by running through the CPL tests
     @pytest.mark.parametrize(
-        "file,validation_noise, validation_err",
+        ("file", "validation_noise", "validation_err"),
         [
             (
                 os.path.join(test_dir, "test_images/detector_test_image_double.fits"),
@@ -263,7 +255,7 @@ class TestDetector:
         )  # Check theres not a huge difference between calculated error
 
     @pytest.mark.parametrize(
-        "file,validation_noise",
+        ("file", "validation_noise"),
         [
             (
                 os.path.join(test_dir, "test_images/detector_test_image_double.fits"),
@@ -290,3 +282,36 @@ class TestDetector:
         im = cpl.core.Image.load(file, dtype=cpl.core.Type.UNSPECIFIED, extension=0)
         with pytest.raises(cpl.core.IllegalInputError):
             noise, noise_err = cpl.drs.detector.get_noise_ring(im, zone)
+
+    @pytest.mark.parametrize(
+        "func_name",
+        ["get_noise_window", "get_bias_window"],
+    )
+    def test_zone_def_reaches_cpl(self, func_name):
+        """zone_def must be forwarded to CPL (PIPE-13064).
+
+        A full-frame window is the same region as None and must be accepted.
+        A window too small for the default 9x9 samples must still raise; if the
+        binding dropped zone_def (nullptr), that call would silently succeed.
+        The image is non-square so (xmin, xmax, ymin, ymax) is not ambiguous
+        with PyCPL's usual (llx, lly, urx, ury) window order.
+        """
+        width, height = IMAGESZ2, IMAGESZ2 - 20
+        im = cpl.core.Image.create_noise_uniform(
+            width, height, cpl.core.Type.DOUBLE, 10, 20
+        )
+        func = getattr(cpl.drs.detector, func_name)
+        full_zone = (0, im.width - 1, 0, im.height - 1)
+        inner_zone = (10, im.width - 11, 10, im.height - 11)
+
+        none_value, none_err = func(im, zone_def=None)
+        assert np.isfinite(none_value) and np.isfinite(none_err)
+
+        full_value, full_err = func(im, zone_def=full_zone)
+        assert np.isfinite(full_value) and np.isfinite(full_err)
+
+        inner_value, inner_err = func(im, zone_def=inner_zone)
+        assert np.isfinite(inner_value) and np.isfinite(inner_err)
+
+        with pytest.raises(cpl.core.IllegalInputError):
+            func(im, zone_def=(0, 2, 0, 2))

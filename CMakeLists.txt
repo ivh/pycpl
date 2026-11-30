@@ -132,6 +132,7 @@ pybind11_add_module(cpl
     src/hdrlcore/pycpl_types.cpp
     src/hdrlcore/spectrum_bindings.cpp
     src/hdrlcore/spectrum.cpp
+    src/hdrlcore/value_bindings.cpp
     src/hdrldebug/types_bindings.cpp
     src/hdrldebug/types.cpp
     src/hdrlfunc/airmass_bindings.cpp

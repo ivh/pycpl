@@ -100,6 +100,10 @@ pystruct_type_to_cpl(std::string_view orig_format_descriptor)
   } else if (format_descriptor == "d") {
     cpl_type ty = CPL_TYPE_DOUBLE;
     return ty;
+  } else if (format_descriptor == "Zf") {
+    return CPL_TYPE_FLOAT_COMPLEX;
+  } else if (format_descriptor == "Zd") {
+    return CPL_TYPE_DOUBLE_COMPLEX;
   } else if (format_descriptor == "s") {
     return CPL_TYPE_STRING;
   } else if (format_descriptor == "p") {
@@ -116,18 +120,23 @@ pystruct_type_to_cpl(std::string_view orig_format_descriptor)
 bool
 pystruct_type_is_native(std::string_view format_descriptor)
 {
-  while (format_descriptor[0] == '@') {
+  while (!format_descriptor.empty() && format_descriptor[0] == '@') {
     format_descriptor.remove_prefix(1);
+  }
+
+  if (format_descriptor.empty()) {
+    return false;
   }
 
   if (format_descriptor[0] == '=' || format_descriptor[0] == '<' ||
       format_descriptor[0] == '>' || format_descriptor[0] == '!' ||
       format_descriptor[0] == 'x') {
     return false;
-  } else {
-    // Should only be 1 member of this struct packing declaration.
-    return format_descriptor.size() == 1;
   }
+
+  // One scalar value, including native complex float and double.
+  return format_descriptor.size() == 1 || format_descriptor == "Zf" ||
+         format_descriptor == "Zd";
 }
 
 namespace
@@ -164,19 +173,35 @@ init_numpy_type_conversions()
       elem("complex128", CPL_TYPE_DOUBLE_COMPLEX),
   };
 }
+// Optional so the cache can be dropped while the interpreter is still alive
+// (PIPE-13187). Rebuilt on the next call if needed.
+thread_local std::optional<std::array<std::pair<py::object, cpl_type>, 18>>
+    numpy_conversions;
+
+std::array<std::pair<py::object, cpl_type>, 18>&
+numpy_type_conversions()
+{
+  if (!numpy_conversions) {
+    numpy_conversions = init_numpy_type_conversions();
+  }
+  return *numpy_conversions;
+}
 }  // namespace
 
 std::optional<cpl_type>
 numpy_type_to_cpl(py::object numpy_type)
 {
-  const static thread_local std::array<std::pair<py::object, cpl_type>, 18>
-      conversions = init_numpy_type_conversions();
-
-  for (auto objtotype : conversions) {
+  for (auto objtotype : numpy_type_conversions()) {
     if (objtotype.first.equal(numpy_type)) {
       return {objtotype.second};
     }
   }
   return {};
+}
+
+void
+release_numpy_type_cache()
+{
+  numpy_conversions.reset();
 }
 }  // namespace cpl

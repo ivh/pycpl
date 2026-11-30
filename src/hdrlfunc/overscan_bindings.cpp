@@ -33,6 +33,14 @@ using hdrl::func::Overscan;
 void
 bind_overscan(py::module& m)
 {
+  {
+    py::module_ col = py::module_::import("collections");
+    py::object overscan_result =
+        col.attr("namedtuple")("OverscanCorrectResult", "corrected badmask");
+    overscan_result.attr("__module__") = "hdrl.func";
+    m.attr("OverscanCorrectResult") = overscan_result;
+  }
+
   py::class_<hdrl::core::pycpl_window>(m, "Window")
       .def(py::init<>())
       .def_readwrite("llx", &hdrl::core::pycpl_window::llx)
@@ -72,7 +80,11 @@ bind_overscan(py::module& m)
                   The running box half size.
               collapse : hdrl.func.Collapse method
                   Collapse methods as defined in PyHDRL.
-                  Supported methods: hdrl.func.Collapse.Mean, hdrl.func.Collapse.Median, hdrl.func.Collapse.SigClip, hdrl.func.Collapse.MinMax, hdrl.func.Collapse.Mode
+                  Supported methods: hdrl.func.Collapse.Mean,
+                  hdrl.func.Collapse.WeightedMean,
+                  hdrl.func.Collapse.Median,
+                  hdrl.func.Collapse.Sigclip,
+                  hdrl.func.Collapse.MinMax, and hdrl.func.Collapse.Mode.
               region : tuple
                   The overscan computation region.
         )docstring")
@@ -107,9 +119,9 @@ bind_overscan(py::module& m)
                   Returns
                   -------
                   OverscanCorrectResult
-                     Tuple with:
+                     Namedtuple with:
                         - corrected: corrected image (hdrl.core.Image)
-                        - badmask: corresponding bad pixel mask (hdrl.core.pycpl_image)
+                        - badmask: corresponding bad pixel mask (cpl.core.Image)
             )docstring")
 
       .def_property_readonly("direction", &Overscan::get_direction)

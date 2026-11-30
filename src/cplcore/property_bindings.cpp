@@ -34,6 +34,7 @@
 #include <pybind11/stl.h>
 
 #include "cplcore/property.hpp"
+#include "cplcore/property_value_conversion.hpp"  // IWYU pragma: keep, avoid clangd false positive
 #include "cplcore/propertylist.hpp"
 #include "cpldfs/dfs.hpp"
 #include "cplui/frame.hpp"

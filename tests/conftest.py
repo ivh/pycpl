@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -20,22 +20,42 @@
 # The example created should be the same as that
 # which was in https://gitlab.eso.org/cpl/pycpl-experiments
 
-from math import ceil
+import ctypes
+import ctypes.util
 import os
-from os import unlink, fsencode
+import sys
+import uuid
+from math import ceil
+from os import fsencode, unlink
 from pathlib import Path
 from random import randint
-import sys
 
-from astropy.io import fits
-from numpy import random as np_random, repeat as np_repeat
-from pytest import fixture
 import pytest
-
+from astropy.io import fits
 from cpl import core
+from numpy import random as np_random
+from numpy import repeat as np_repeat
 
 
-@fixture(scope="session")
+@pytest.fixture
+def make_tmp_filename(tmp_path):
+    """
+    Temporary filename factory based on random uuids. The returned creator provides
+    an absolute path to the temporary file as a string. The temoprary file is deleted
+    automatically when the fixture is torn down.
+    """
+    filepath = None
+
+    def _make_tmp_filename():
+        filepath = tmp_path.joinpath(str(uuid.uuid4()) + ".fits")
+        return str(filepath.resolve())
+
+    yield _make_tmp_filename
+    if filepath is not None:
+        filepath.unlink(missing_ok=True)
+
+
+@pytest.fixture(scope="session")
 def make_mock_image():
     def _make_mock_image(**kwargs):
         # hdulist = fits.open('/home/afarrell/Documents/Pipelines/pipedata/regression/giraffe/dfs/raw/giscience/GIRAF.2019-09-01T01:52:48.681.fits')
@@ -70,9 +90,7 @@ def make_mock_image():
         band_data = np_repeat(band_data, data.shape[0], 0)
 
         # Now to randomise the band definitions
-        for x, multiplier in zip(
-            range(0, data.shape[1], band_width), bands_multipliers
-        ):
+        for x, multiplier in zip(range(0, data.shape[1], band_width), bands_multipliers):
             my_band = band_data[:, x : (x + band_width)]
             my_band *= pow(band_max - multiplier, distribution) - band_min
             my_band += band_min
@@ -102,7 +120,7 @@ def random_filename(tmp_path_factory):
     return str(tmp_file.resolve())
 
 
-@fixture(scope="session")
+@pytest.fixture(scope="session")
 def make_mock_fits(request, tmp_path_factory):
     """
     Return a function that generates FITS files, returning string absolute filenames
@@ -165,7 +183,7 @@ def make_mock_fits(request, tmp_path_factory):
             pass
 
 
-@fixture(scope="session")
+@pytest.fixture(scope="session")
 def make_mock_sof(request, tmp_path_factory):
     """
     Return a function that generates SOF files, returning string absolute filenames
@@ -207,18 +225,14 @@ def make_mock_sof(request, tmp_path_factory):
         # Use said fits_files argument:
         # Append to the SOF file each line describing the fits files
         for fits_filename, tag in fits_files:
-            if hasattr(os, "PathLike") and isinstance(
-                fits_filename, getattr(os, "PathLike")
-            ):
+            if hasattr(os, "PathLike") and isinstance(fits_filename, getattr(os, "PathLike")):
                 fits_filename = fits_filename.__fspath__()
             elif isinstance(fits_filename, Path):
                 fits_filename = str(fits_filename)
 
             if isinstance(fits_filename, str):
                 # Write as if the file was opened in 'w+' mode instead of 'wb+'
-                sof_file.write(
-                    fsencode(fits_filename)
-                )  # Filenames are different encoding MAYBE?
+                sof_file.write(fsencode(fits_filename))  # Filenames are different encoding MAYBE?
             else:
                 sof_file.write(fits_filename)
 
@@ -273,12 +287,28 @@ def cpl_image_fill_test_create():
 
         # Put fake stars
         for xp, yp, fl in zip(xpos, ypos, fluxes):
-            tmp_im = core.Image.create_gaussian_like(
-                test_im, xp, yp, 10.0, sigma, sigma
-            )
+            tmp_im = core.Image.create_gaussian_like(test_im, xp, yp, 10.0, sigma, sigma)
             tmp_im.multiply_scalar(fl)
             test_im.add(tmp_im)
 
         return test_im
 
     return _cpl_image_fill_test_create
+
+
+@pytest.fixture(scope="package")
+def seed_cpl_rand():
+    """Seed libc rand() used by cpl_image_fill_noise_uniform / cpl_drand.
+
+    Several fit tests build input from create_noise_uniform(_like) and then use
+    tight FLOAT tolerances. Without a fixed seed, earlier tests in the same
+    pytest process (e.g. test_image / test_detector zone_def cases) advance the
+    global rand() stream and change the FLOAT realization enough to fail
+    allclose on macOS arm64. Same pattern as tests/cplcore/test_image.py.
+    """
+
+    def _seed_cpl_rand(seed=2):
+        libc = ctypes.CDLL(ctypes.util.find_library("c"))
+        libc.srand(seed)
+
+    return _seed_cpl_rand

@@ -125,16 +125,13 @@ class Property
    * This value type interfaces between external code (e.g. python) and the
    * cpl_property* interface.
    *
-   * Due to a bug with pybind11, the 'bool' type must come before 'int',
-   * complex<double> must come before complex<float>, double before float, etc.
-   * Without this, pybind11 gives function arguments (e.g. set_value(value))
-   * integers when the python code gave booleans.
+   * Binding conversion is in property_value_conversion.hpp (PIPE-13067).
+   * Keep bool before int: bool is a subclass of int, and a default variant
+   * caster would otherwise load Python True as int.
    */
   using value_type =
-      std::variant<std::complex<double>, double, bool, std::string, long,
-                   std::complex<float>, long long, int, char, float
-
-                   >;
+      std::variant<bool, char, int, long, long long, float, double,
+                   std::complex<float>, std::complex<double>, std::string>;
 
   /**
    * @brief If possible, upcasts (without narrowing) to the templated param

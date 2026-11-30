@@ -34,4 +34,7 @@ namespace py = pybind11;
  */
 void bind_wcs(py::module& m);
 
+// Clear cached WCSLibError before interpreter shutdown (PIPE-13187).
+void release_wcslib_error_class();
+
 #endif  // PYCPL_WCS_BINDINGS_HPP

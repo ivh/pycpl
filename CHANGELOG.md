@@ -11,6 +11,37 @@ Versions follow ESO's, with a `.postN` suffix for this packaging. Releases befor
 ## Unreleased
 
 
+## 1.0.5.post1
+
+Upstream PyCPL 1.0.5 and PyHDRL 1.0.1 (ESO, 2026-11-27); C libraries unchanged
+(CPL 7.4, HDRL 1.6.0). ESO's change logs: `CHANGELOG_orig.md` and the PyHDRL tarball.
+
+### Changed
+
+- Six of the nine local patches are dropped because ESO fixed the same defects:
+  `zone_def` lifetime (PIPE-13064), picklable `hdrl.core.Value` (PIPE-13056),
+  `hdrl.core.ImageList` negative indexing (PIPE-13059), `np.asarray(hdrl_image)`
+  refusal (PIPE-13058), and the `Image(ndarray)` memcpy path plus complex arrays
+  (PIPE-13050, PIPE-13172). Kept: the three memory-management fixes (0004–0006).
+- **`hdrl.core.Image` pixel access is now `img[y][x]`**, ESO's fix for PIPE-13055 and
+  the same as `cpl.core.Image`. The `img[y, x]` form these wheels offered since
+  1.0.4.post6 raises `TypeError` now.
+- `Image(ndarray)` follows ESO's memcpy condition rather than ours: non-C-contiguous
+  arrays (e.g. a transpose) take the slow element-wise path again, and a C-contiguous
+  `MaskedArray` is copied raw, so masked pixels keep their underlying values instead
+  of becoming NaN. The mask is dropped silently either way (`eso-bugs/6_*`).
+
+### Fixed (upstream)
+
+- Assertion error at interpreter shutdown on Python 3.15 from cached `py::object`s
+  (PIPE-13187).
+- Unpickling `cpl.core.ErrorFrame`/`hdrl.core.ErrorFrame` swapped code and function
+  name (PIPE-13114).
+- pybind11 3.1 variant resolution and the `Matrix[slice]` segfault (PIPE-13067). The
+  build pin stays at `pybind11<3.1` for now.
+- `offset_saa_kernels` and `test_fit` no longer fail at random.
+
+
 ## 1.0.4.post11
 
 ### Fixed

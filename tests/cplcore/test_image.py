@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,19 +14,16 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-from contextlib import nullcontext as does_not_raise
-import ctypes
-import ctypes.util
 import math
+import subprocess
+from contextlib import nullcontext as does_not_raise
 
-from astropy.io import fits
 import numpy as np
 import pytest
-from scipy import ndimage
-import subprocess
-
+from astropy.io import fits
 from cpl import core as cplcore
 from cpl import drs as cpldrs
+from scipy import ndimage
 
 
 class TestImage:
@@ -80,6 +77,81 @@ class TestImage:
         assert img[2][1] == -99
 
     @pytest.mark.parametrize(
+        "np_type, cpl_type",
+        [
+            (np.complex64, cplcore.Type.FLOAT_COMPLEX),
+            (np.complex128, cplcore.Type.DOUBLE_COMPLEX),
+        ],
+    )
+    @pytest.mark.parametrize(
+        "layout",
+        ["contiguous", "fortran", "transposed", "sliced", "reversed", "row", "column"],
+    )
+    def test_constructor_complex_ndarray_layout(self, np_type, cpl_type, layout):
+        values = np.arange(24).reshape(4, 6) - 12
+        values = values + 1j * (2 * values + 1)
+        arr = values.astype(np_type)
+        if layout == "fortran":
+            arr = np.asfortranarray(arr)
+        elif layout == "transposed":
+            arr = arr.T
+        elif layout == "sliced":
+            arr = arr[::2, ::2]
+        elif layout == "reversed":
+            arr = arr[::-1, ::-1]
+        elif layout == "row":
+            arr = arr[:1, :]
+        elif layout == "column":
+            arr = arr[:, :1].copy()
+
+        expected = arr.copy()
+        img = cplcore.Image(arr)
+        assert img.type == cpl_type
+        assert img.shape == expected.shape
+        np.testing.assert_array_equal(img.as_array(), expected)
+        assert img.as_array().dtype == np.dtype(np_type)
+
+        # The image must own its pixels, including when constructed by memcpy.
+        arr[...] = 0
+        np.testing.assert_array_equal(img.as_array(), expected)
+
+    @pytest.mark.parametrize("np_type", [np.complex64, np.complex128])
+    def test_constructor_byteswapped_complex_ndarray_rejected(self, np_type):
+        arr = np.arange(6).reshape(2, 3).astype(np_type)
+        arr += 1j * (arr + 1)
+        arr = arr.astype(arr.dtype.newbyteorder("S"))
+
+        # Non-native byte order must not enter the raw-copy path. The current
+        # dtype inference in the fallback rejects these arrays.
+        with pytest.raises(TypeError, match="numpy array is expected to be one of the supported cpl types"):
+            cplcore.Image(arr)
+
+    @pytest.mark.parametrize("np_type", [np.complex64, np.complex128])
+    def test_constructor_contiguous_complex_ndarray_avoids_iteration(self, np_type):
+        class IterationTrackedArray(np.ndarray):
+            def __iter__(self):
+                for row in super().__iter__():
+                    self.iterated = True
+                    yield row
+
+        values = np.arange(6).reshape(2, 3).astype(np_type)
+        values += 1j * (values + 1)
+        arr = values.view(IterationTrackedArray)
+        arr.iterated = False
+
+        img = cplcore.Image(arr)
+
+        assert not arr.iterated
+        np.testing.assert_array_equal(img.as_array(), values)
+
+        # Confirm the probe detects iteration when a strided view needs it.
+        strided = arr[:, ::2]
+        strided.iterated = False
+        strided_img = cplcore.Image(strided)
+        assert strided.iterated
+        np.testing.assert_array_equal(strided_img.as_array(), values[:, ::2])
+
+    @pytest.mark.parametrize(
         "cpl_typeid, pixel_type",
         [
             (cplcore.Type.INT, np.intc),
@@ -87,9 +159,7 @@ class TestImage:
             (cplcore.Type.DOUBLE, np.double),
         ],
     )
-    def test_constructor_load_native(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type
-    ):
+    def test_constructor_load_native(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type):
         mock_image = make_mock_image(dtype=pixel_type, width=256, height=512)
 
         # Write this image to a FITS file
@@ -116,9 +186,7 @@ class TestImage:
         assert new_img[511][255] == mock_image[511][255]
 
     @pytest.mark.parametrize("pixel_type", [np.intc, np.single, np.double])
-    def test_constructor_load_default(
-        self, make_mock_image, make_mock_fits, pixel_type
-    ):
+    def test_constructor_load_default(self, make_mock_image, make_mock_fits, pixel_type):
         mock_image = make_mock_image(dtype=pixel_type, width=256, height=512)
 
         # Write this image to a FITS file
@@ -152,9 +220,7 @@ class TestImage:
             (cplcore.Type.DOUBLE, np.double),
         ],
     )
-    def test_constructor_load_type(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type
-    ):
+    def test_constructor_load_type(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type):
         mock_image = make_mock_image(dtype=pixel_type, width=256, height=512)
 
         # Write this image to a FITS file
@@ -188,9 +254,7 @@ class TestImage:
             (cplcore.Type.INT, np.double, 1),
         ],
     )
-    def test_constructor_load_cast(
-        self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type, tiny
-    ):
+    def test_constructor_load_cast(self, make_mock_image, make_mock_fits, cpl_typeid, pixel_type, tiny):
         mock_image = make_mock_image(dtype=pixel_type, width=256, height=512)
 
         # Write this image to a FITS file
@@ -217,25 +281,21 @@ class TestImage:
         assert np.abs(new_img[511][255] - mock_image[511][255]) < tiny
 
     def test_constructor_load_window(self, make_mock_image, make_mock_fits):
-        mock_image = np.block(
+        mock_image = np.block([
             [
-                [
-                    np.array([1] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([2] * 9, dtype=np.double).reshape(3, 3),
-                ],
-                [
-                    np.array([3] * 9, dtype=np.double).reshape(3, 3),
-                    np.array([4] * 9, dtype=np.double).reshape(3, 3),
-                ],
-            ]
-        )
+                np.array([1] * 9, dtype=np.double).reshape(3, 3),
+                np.array([2] * 9, dtype=np.double).reshape(3, 3),
+            ],
+            [
+                np.array([3] * 9, dtype=np.double).reshape(3, 3),
+                np.array([4] * 9, dtype=np.double).reshape(3, 3),
+            ],
+        ])
 
         # Write this image to a FITS file
         my_fits_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(mock_image)]))
 
-        new_img = cplcore.Image.load(
-            my_fits_filename, dtype=cplcore.Type.DOUBLE, area=(0, 0, 2, 2)
-        )
+        new_img = cplcore.Image.load(my_fits_filename, dtype=cplcore.Type.DOUBLE, area=(0, 0, 2, 2))
 
         # Check loaded image structure and type
         assert new_img.shape == (3, 3)
@@ -248,17 +308,13 @@ class TestImage:
         # In order to test bpm setting a non-trivial BPM
         # we create a BPM from loading a FITS file:
 
-        bpm_base_image = make_mock_image(
-            dtype=np.ubyte, min=0, max=256, width=256, height=512
-        )
+        bpm_base_image = make_mock_image(dtype=np.ubyte, min=0, max=256, width=256, height=512)
         bpm_filename = make_mock_fits(fits.HDUList([fits.PrimaryHDU(bpm_base_image)]))
         bpm_in = cplcore.Mask.load(bpm_filename)
 
         # Set the BPM:
 
-        img = cplcore.Image.zeros(
-            bpm_base_image.shape[1], bpm_base_image.shape[0], cplcore.Type.DOUBLE
-        )
+        img = cplcore.Image.zeros(bpm_base_image.shape[1], bpm_base_image.shape[0], cplcore.Type.DOUBLE)
         img.bpm = bpm_in
 
         # Just check some random indicies
@@ -381,20 +437,17 @@ class TestImage:
         img.accept(0, 0)
         assert img[0][0] == 5
 
-    @pytest.fixture(scope="function")
+    @pytest.fixture
     def pathological_image(self, request):
-        img = cplcore.Image(
-            ((1, math.nan, -np.inf), (0, 42, math.inf), (np.inf, 99, np.nan))
-        )
-        return img
+        return cplcore.Image(((1, math.nan, -np.inf), (0, 42, math.inf), (np.inf, 99, np.nan)))
 
     @pytest.mark.parametrize(
-        "test_values,test_pixels",
-        (
+        ("test_values", "test_pixels"),
+        [
             ({math.nan}, ((0, 1), (2, 2))),
             ({-np.inf, 0}, ((0, 2), (1, 0))),
             ({math.inf, np.nan}, ((0, 1), (1, 2), (2, 0), (2, 2))),
-        ),
+        ],
         ids=("math.nan", "0, -np.inf", "np.nan, math.inf"),
     )
     def test_reject_value(self, pathological_image, test_values, test_pixels):
@@ -409,9 +462,7 @@ class TestImage:
             pathological_image.reject_value({0, 1})
 
     def test_reject_value_complex(self):
-        complex_image = cplcore.Image(
-            ((1 + 3j, 2), (3, 4)), dtype=cplcore.Type.DOUBLE_COMPLEX
-        )
+        complex_image = cplcore.Image(((1 + 3j, 2), (3, 4)), dtype=cplcore.Type.DOUBLE_COMPLEX)
         with pytest.raises(cplcore.InvalidTypeError):
             complex_image.reject_value({0})
 
@@ -1215,9 +1266,7 @@ class TestImage:
         sigma = 10.0
         flux = 1000.0
         # Set the background
-        test_im = cplcore.Image.create_noise_uniform(
-            IMAGESZ, IMAGESZ, cplcore.Type.DOUBLE, -1, 1
-        )
+        test_im = cplcore.Image.create_noise_uniform(IMAGESZ, IMAGESZ, cplcore.Type.DOUBLE, -1, 1)
         # Put fake stars
         for i in range(nbpoints):
             tmp_im = cplcore.Image.create_gaussian(
@@ -1242,9 +1291,7 @@ class TestImage:
         py.set_coeff([1, 0], -0.202703)
         py.set_coeff([0, 1], 0.743243)
         py.set_coeff([0, 0], -12.8378)
-        xyprofile = cplcore.Vector.kernel_profile(
-            cplcore.Kernel.DEFAULT, 2.0, int(1 + 2.2 * 1000)
-        )
+        xyprofile = cplcore.Vector.kernel_profile(cplcore.Kernel.DEFAULT, 2.0, int(1 + 2.2 * 1000))
 
         warped = cplcore.Image.create_jacobian_polynomial_like(test_im, px, py)
 
@@ -1284,14 +1331,10 @@ class TestImage:
                 for t in imtypes:
                     trans = cplcore.Image.zeros(IMAGESZ, IMAGESZ, t)
                     temp = cplcore.Image.zeros_like(trans)
-                    noise = cplcore.Image.create_noise_uniform_like(
-                        trans, -PIXRANGE, PIXRANGE
-                    )
+                    noise = cplcore.Image.create_noise_uniform_like(trans, -PIXRANGE, PIXRANGE)
                     count = 0
                     while count == 0 or count == IMAGESZ * IMAGESZ:
-                        mask = cplcore.Mask.threshold_image(
-                            noise, -0.2 * PIXRANGE, 0.2 * PIXRANGE, True
-                        )
+                        mask = cplcore.Mask.threshold_image(noise, -0.2 * PIXRANGE, 0.2 * PIXRANGE, True)
                         count = mask.count()
                     noise.reject_from_mask(mask)
                     trans.copy_into(noise, 0, 0)
@@ -1308,19 +1351,13 @@ class TestImage:
                         cplcore.Kernel.NEAREST,
                         cplcore.Kernel.HAMMING,
                     ]
-                    imtol0 = (
-                        1.0
-                        if trans.type == cplcore.Type.INT
-                        else imtol * 10.0 * PIXRANGE
-                    )
+                    imtol0 = 1.0 if trans.type == cplcore.Type.INT else imtol * 10.0 * PIXRANGE
                     for k in kernels:
                         tol = imtol if bool(int(k)) else imtol0
                         xyprofile = cplcore.Vector.kernel_profile(
                             k, xyradius, int(1 + xyradius * CPL_KERNEL_TABSPERPIX)
                         )
-                        temp = noise.warp_polynomial(
-                            px, py, xyprofile, xyradius, xyprofile, xyradius
-                        )
+                        temp = noise.warp_polynomial(px, py, xyprofile, xyradius, xyprofile, xyradius)
                         # Test against ref
                         # TODO: Right now we can't just use the np.all_close function on the images since the rejected pixels resolve to 0, and
                         #       the images may have different reject pixels. If you find a way to get around this then we should try it
@@ -1330,9 +1367,7 @@ class TestImage:
                                 true_pix = trans[x][y]
                                 if output_pix and true_pix:
                                     # only check non-rejected pixels
-                                    assert np.isclose(
-                                        output_pix, true_pix, xyradius * xyradius * tol
-                                    )
+                                    assert np.isclose(output_pix, true_pix, xyradius * xyradius * tol)
 
     def test_warp_polynomial_test_turn(self, make_mock_image):
         # This make take a while as we check EVERY pixel
@@ -1364,9 +1399,7 @@ class TestImage:
             count = 0
             # Mask with a mix of elements
             while count == 0 or count == IMAGESZ * IMAGESZ:
-                mask = cplcore.Mask.threshold_image(
-                    noise, -0.2 * PIXRANGE, 0.2 * PIXRANGE, True
-                )
+                mask = cplcore.Mask.threshold_image(noise, -0.2 * PIXRANGE, 0.2 * PIXRANGE, True)
                 count = mask.count()
             noise.reject_from_mask(mask)
             trans.copy_into(noise, 0, 0)
@@ -1386,12 +1419,8 @@ class TestImage:
             imtol0 = 1.0 if trans.type == cplcore.Type.INT else imtol * 10.0 * PIXRANGE
             for k in kernels:
                 tol = imtol if bool(int(k)) else imtol0
-                xyprofile = cplcore.Vector.kernel_profile(
-                    k, xyradius, int(1 + xyradius * CPL_KERNEL_TABSPERPIX)
-                )
-                temp = noise.warp_polynomial(
-                    px, py, xyprofile, xyradius, xyprofile, xyradius
-                )
+                xyprofile = cplcore.Vector.kernel_profile(k, xyradius, int(1 + xyradius * CPL_KERNEL_TABSPERPIX))
+                temp = noise.warp_polynomial(px, py, xyprofile, xyradius, xyprofile, xyradius)
                 # Test against ref
                 for x in range(IMAGESZ):
                     for y in range(IMAGESZ):
@@ -1401,9 +1430,7 @@ class TestImage:
                             # only check non-rejected pixels
                             # TODO: Right now we can't just use the np.all_close function on the images since the rejected pixels resolve to 0, and
                             #       the images may have different reject pixels. If you find a way to get around this then we should try it
-                            assert np.isclose(
-                                output_pix, true_pix, xyradius * xyradius * tol
-                            )
+                            assert np.isclose(output_pix, true_pix, xyradius * xyradius * tol)
 
     def test_get_interpolated(self, make_mock_image):
         CPL_KERNEL_DEF_WIDTH = 2.0
@@ -1424,24 +1451,14 @@ class TestImage:
             for imtype in ttype:
                 image = dimage if imtype == cplcore.Type.DOUBLE else dimage.cast(imtype)
                 for xyradius in txyrad:
-                    xyprofile = cplcore.Vector.kernel_profile(
-                        cplcore.Kernel.TANH, xyradius, CPL_KERNEL_DEF_SAMPLES
-                    )
-                    value, confidence = image.get_interpolated(
-                        c, c, xyprofile, xyradius, xyprofile, xyradius
-                    )
+                    xyprofile = cplcore.Vector.kernel_profile(cplcore.Kernel.TANH, xyradius, CPL_KERNEL_DEF_SAMPLES)
+                    value, confidence = image.get_interpolated(c, c, xyprofile, xyradius, xyprofile, xyradius)
                     # print(mean, value, 4.0*xyradius*np.finfo(np.double).eps)
-                    assert np.isclose(
-                        value, mean, 4.0 * xyradius * np.finfo(np.double).eps
-                    )
+                    assert np.isclose(value, mean, 4.0 * xyradius * np.finfo(np.double).eps)
                     if xyradius < imsize:
-                        assert np.isclose(
-                            confidence, 1.0, 30.0 * np.finfo(np.double).eps
-                        )
+                        assert np.isclose(confidence, 1.0, 30.0 * np.finfo(np.double).eps)
                     else:
-                        assert np.isclose(
-                            confidence, 1.0, xyradius * np.finfo(np.double).eps
-                        )
+                        assert np.isclose(confidence, 1.0, xyradius * np.finfo(np.double).eps)
 
     def test_get_interpolated_illegal_input(self, make_mock_image):
         CPL_KERNEL_DEF_SAMPLES = 2001
@@ -1466,12 +1483,10 @@ class TestImage:
                             cplcore.Kernel.DEFAULT, xyradius, CPL_KERNEL_DEF_SAMPLES
                         )
                     with pytest.raises(cplcore.IllegalInputError):
-                        image.get_interpolated(
-                            c, c, xyprofile, xyradius, xyprofile, xyradius
-                        )
+                        image.get_interpolated(c, c, xyprofile, xyradius, xyprofile, xyradius)
 
     @pytest.mark.parametrize(
-        "nx,ny,hm,hn",
+        ("nx", "ny", "hm", "hn"),
         [
             (8, 8, 0, 0),
             (8, 8, 1, 0),
@@ -1484,16 +1499,14 @@ class TestImage:
             (15, 63, 1, 1),
         ],
     )
-    def test_filter(self, nx, ny, hm, hn):
+    def test_filter(self, seed_cpl_rand, nx, ny, hm, hn):
         """
         Translated from cpl_image_filter-test.c
         """
         # These tests, ported from CPL, use random numbers and tight tolerances. To get them
         # to consistently pass it is necessary to explictly set the random number seed to
         # a fixed value.
-        libc_name = ctypes.util.find_library("c")
-        libc = ctypes.CDLL(libc_name)
-        libc.srand(2)
+        seed_cpl_rand()
 
         # Filter mode along with whether to use it with cpl_image_filter_mask
         filter_mode = [
@@ -1539,58 +1552,33 @@ class TestImage:
         assert window2.count() == m * n  # This fails if gm or hn is equal to 0. Hmmmm
         for itype1 in pixel_type:
             for itype2 in pixel_type:
-                for (ifilt, ifilt_mask), (ifilt_ones, ifilt_mask_ones) in zip(
-                    filter_mode, filter_ones
-                ):
+                for (ifilt, ifilt_mask), (ifilt_ones, ifilt_mask_ones) in zip(filter_mode, filter_ones):
                     if ifilt == cplcore.Filter.MEDIAN and itype1 != itype2:
                         continue  # Skip
-                    testimg = cplcore.Image.create_noise_uniform(
-                        nx, ny, itype1, xmin, xmax
-                    )
+                    testimg = cplcore.Image.create_noise_uniform(nx, ny, itype1, xmin, xmax)
                     tol = 5e-05 if itype1 == cplcore.Type.FLOAT else 0.0
 
                     if (
-                        m == 1
-                        and n == 1
-                        and (
-                            ifilt is cplcore.Filter.STDEV
-                            or ifilt is cplcore.Filter.STDEV_FAST
-                        )
+                        m == 1 and n == 1 and (ifilt is cplcore.Filter.STDEV or ifilt is cplcore.Filter.STDEV_FAST)
                     ):  # Expected to raise DataNo
                         with pytest.raises(cplcore.DataNotFoundError):
                             if ifilt_mask:
-                                filtim1 = testimg.filter_mask(
-                                    window1, ifilt, cplcore.Border.FILTER, itype2
-                                )
+                                filtim1 = testimg.filter_mask(window1, ifilt, cplcore.Border.FILTER, itype2)
                             else:
-                                filtim1 = testimg.filter(
-                                    xwindow1, ifilt, cplcore.Border.FILTER, itype2
-                                )
+                                filtim1 = testimg.filter(xwindow1, ifilt, cplcore.Border.FILTER, itype2)
                         with pytest.raises(cplcore.DataNotFoundError):
                             if ifilt_mask:
-                                filtim2 = testimg.filter_mask(
-                                    window2, ifilt, cplcore.Border.FILTER, itype2
-                                )
+                                filtim2 = testimg.filter_mask(window2, ifilt, cplcore.Border.FILTER, itype2)
                             else:
-                                filtim2 = testimg.filter(
-                                    xwindow2, ifilt, cplcore.Border.FILTER, itype2
-                                )
+                                filtim2 = testimg.filter(xwindow2, ifilt, cplcore.Border.FILTER, itype2)
                         continue  # Go to the next filter mode
 
                     if ifilt_mask:
-                        filtim1 = testimg.filter_mask(
-                            window1, ifilt, cplcore.Border.FILTER, itype2
-                        )
-                        filtim2 = testimg.filter_mask(
-                            window2, ifilt, cplcore.Border.FILTER, itype2
-                        )
+                        filtim1 = testimg.filter_mask(window1, ifilt, cplcore.Border.FILTER, itype2)
+                        filtim2 = testimg.filter_mask(window2, ifilt, cplcore.Border.FILTER, itype2)
                     else:
-                        filtim1 = testimg.filter(
-                            xwindow1, ifilt, cplcore.Border.FILTER, itype2
-                        )
-                        filtim2 = testimg.filter(
-                            xwindow2, ifilt, cplcore.Border.FILTER, itype2
-                        )
+                        filtim1 = testimg.filter(xwindow1, ifilt, cplcore.Border.FILTER, itype2)
+                        filtim2 = testimg.filter(xwindow2, ifilt, cplcore.Border.FILTER, itype2)
 
                     if ifilt == cplcore.Filter.MEDIAN:
                         for j in range(ny):
@@ -1599,22 +1587,10 @@ class TestImage:
                                     filtim1.reject(j, i)
                                     filtim2.reject(j, i)
                     else:
-                        if (
-                            ifilt == cplcore.Filter.AVERAGE_FAST
-                            or ifilt == cplcore.Filter.STDEV_FAST
-                        ):
-                            isfloat = (
-                                itype1 == cplcore.Type.FLOAT
-                                or itype2 == cplcore.Type.FLOAT
-                            )
+                        if ifilt == cplcore.Filter.AVERAGE_FAST or ifilt == cplcore.Filter.STDEV_FAST:
+                            isfloat = itype1 == cplcore.Type.FLOAT or itype2 == cplcore.Type.FLOAT
                             tol = (
-                                10.0
-                                * (xmax - xmin)
-                                * (
-                                    np.finfo(np.single).eps
-                                    if isfloat
-                                    else np.finfo(np.double).eps
-                                )
+                                10.0 * (xmax - xmin) * (np.finfo(np.single).eps if isfloat else np.finfo(np.double).eps)
                             )
                         elif (
                             ifilt == cplcore.Filter.STDEV
@@ -1624,16 +1600,15 @@ class TestImage:
                             and (ny > n)
                         ):
                             # Verify non-border value
-                            stdev = testimg.get_stdev(
-                                (nx - m, ny - n, nx - 1, ny - 1)
-                            )  # -1 as those were cpl coodinates in the test files
+                            stdev = testimg.get_stdev((
+                                nx - m,
+                                ny - n,
+                                nx - 1,
+                                ny - 1,
+                            ))  # -1 as those were cpl coodinates in the test files
                             filtered = filtim1[ny - hn - 1][nx - hm - 1]
-                            if (
-                                filtered
-                            ):  # get does not return value on a invalid value flag
-                                assert np.isclose(
-                                    stdev, filtered, 4.0 * np.finfo(np.double).eps
-                                )
+                            if filtered:  # get does not return value on a invalid value flag
+                                assert np.isclose(stdev, filtered, 4.0 * np.finfo(np.double).eps)
 
                         if ifilt == cplcore.Filter.STDEV_FAST:
                             tol = 1.0
@@ -1650,45 +1625,25 @@ class TestImage:
                     if ifilt_ones != ifilt:
                         # Result should equal that of a different filter also with all ones
                         # The additions are reordered (sorted), i.e. different round-off
-                        isfloat = (
-                            itype1 == cplcore.Type.FLOAT or itype2 == cplcore.Type.FLOAT
-                        )
-                        tol = (xmax - xmin) * (
-                            np.finfo(np.single).eps
-                            if isfloat
-                            else np.finfo(np.double).eps
-                        )
+                        isfloat = itype1 == cplcore.Type.FLOAT or itype2 == cplcore.Type.FLOAT
+                        tol = (xmax - xmin) * (np.finfo(np.single).eps if isfloat else np.finfo(np.double).eps)
                         if ifilt == cplcore.Filter.LINEAR_SCALE and not isfloat:
                             tol *= float(n * m)
-                        elif (
-                            ifilt == cplcore.Filter.LINEAR
-                            and ifilt_ones == cplcore.Filter.MORPHO
-                            and not isfloat
-                        ):
+                        elif ifilt == cplcore.Filter.LINEAR and ifilt_ones == cplcore.Filter.MORPHO and not isfloat:
                             tol *= 1.5
 
-                        if (
-                            ifilt == cplcore.Filter.AVERAGE_FAST
-                            or ifilt == cplcore.Filter.AVERAGE
-                        ):
+                        if ifilt == cplcore.Filter.AVERAGE_FAST or ifilt == cplcore.Filter.AVERAGE:
                             tol *= (1.0 + float(n)) * (1.0 + float(m))
 
-                        if (
-                            ifilt == cplcore.Filter.STDEV_FAST
-                            or ifilt_ones == cplcore.Filter.STDEV_FAST
-                        ):
+                        if ifilt == cplcore.Filter.STDEV_FAST or ifilt_ones == cplcore.Filter.STDEV_FAST:
                             if itype1 == cplcore.Type.INT or itype2 == cplcore.Type.INT:
                                 continue  # Not supported, just continue
                             tol *= 100.0 * (n * m)
                         if ifilt_mask_ones:
-                            filtim2 = testimg.filter_mask(
-                                window1, ifilt_ones, cplcore.Border.FILTER, itype2
-                            )
+                            filtim2 = testimg.filter_mask(window1, ifilt_ones, cplcore.Border.FILTER, itype2)
                         else:
                             print(ifilt_ones)
-                            filtim2 = testimg.filter(
-                                xwindow1, ifilt_ones, cplcore.Border.FILTER, itype2
-                            )
+                            filtim2 = testimg.filter(xwindow1, ifilt_ones, cplcore.Border.FILTER, itype2)
                         if tol >= 0.0:
                             for filtim1row, filtim2row in zip(filtim1, filtim2):
                                 for pixel1, pixel2 in zip(filtim1row, filtim2row):
@@ -1699,9 +1654,7 @@ class TestImage:
                                         print(np.array(filtim1row))
                                         print(np.array(filtim2row))
                                         print(pixel1, pixel2)
-                            assert np.allclose(
-                                filtim1.as_array(), filtim2.as_array(), atol=tol
-                            )
+                            assert np.allclose(filtim1.as_array(), filtim2.as_array(), atol=tol)
                     if itype1 == itype2:
                         # if input and output pixel types are identical, a mask with 1 element corresponds to a shift
                         # Try all 1 element masks
@@ -1716,10 +1669,7 @@ class TestImage:
                                 xshift[(n - 1) - j][i] = 1.0
                                 assert shift.count() == 1
                                 # This filter corresponds to a shift of ((hm+1) - i, (hn+1) - j)
-                                if (
-                                    ifilt == cplcore.Filter.STDEV
-                                    or ifilt == cplcore.Filter.STDEV_FAST
-                                ):
+                                if ifilt == cplcore.Filter.STDEV or ifilt == cplcore.Filter.STDEV_FAST:
                                     with pytest.raises(cplcore.DataNotFoundError):
                                         if ifilt_mask:
                                             filtim1 = testimg.filter_mask(
@@ -1736,28 +1686,19 @@ class TestImage:
                                                 itype2,
                                             )
                                     continue
+                                if ifilt_mask:
+                                    filtim1 = testimg.filter_mask(shift, ifilt, cplcore.Border.FILTER, itype2)
                                 else:
-                                    if ifilt_mask:
-                                        filtim1 = testimg.filter_mask(
-                                            shift, ifilt, cplcore.Border.FILTER, itype2
-                                        )
-                                    else:
-                                        filtim1 = testimg.filter(
-                                            xshift, ifilt, cplcore.Border.FILTER, itype2
-                                        )
-                                    filtim2.copy_into(testimg, 0, 0)
-                                    filtim2.shift(hn - j, hm - i)
-                                    np.testing.assert_equal(filtim1, filtim2)
+                                    filtim1 = testimg.filter(xshift, ifilt, cplcore.Border.FILTER, itype2)
+                                filtim2.copy_into(testimg, 0, 0)
+                                filtim2.shift(hn - j, hm - i)
+                                np.testing.assert_equal(filtim1, filtim2)
 
                                 if ifilt == cplcore.Filter.MEDIAN:
-                                    filtim1 = testimg.filter_mask(
-                                        shift, ifilt, cplcore.Border.COPY, itype2
-                                    )
+                                    filtim1 = testimg.filter_mask(shift, ifilt, cplcore.Border.COPY, itype2)
                                     if i == hm and j == hn:
                                         np.testing.assert_equal(filtim1, testimg)
-                                    filtim1 = testimg.filter_mask(
-                                        shift, ifilt, cplcore.Border.ZERO, itype2
-                                    )
+                                    filtim1 = testimg.filter_mask(shift, ifilt, cplcore.Border.ZERO, itype2)
                                     if i == hm and j == hn:
                                         print(filtim1)
                                         print(testimg)
@@ -1771,7 +1712,7 @@ class TestImage:
 
     # Something about this causes collapse_sigclip to fail...
     @pytest.mark.parametrize(
-        "nx,ny,hm,hn",
+        ("nx", "ny", "hm", "hn"),
         [
             (8, 8, 0, 0),
             (8, 8, 1, 0),
@@ -1813,9 +1754,7 @@ class TestImage:
         for itype1 in pixel_type:
             for itype2 in pixel_type:
                 if itype1 != itype2:
-                    testimg = cplcore.Image.create_noise_uniform(
-                        nx, ny, itype1, xmin, xmax
-                    )
+                    testimg = cplcore.Image.create_noise_uniform(nx, ny, itype1, xmin, xmax)
                     with pytest.raises(cplcore.TypeMismatchError):
                         _ = testimg.filter_mask(
                             window1,
@@ -1836,20 +1775,14 @@ class TestImage:
         Verify the border filtering with and without a central bad pixel
         Not deeded when the median of an even sized number of samples is defined as one of the sampled values
         """
-        img = cplcore.Image(
-            np.array(range(100 * 163)).reshape(163, 100), cplcore.Type.DOUBLE
-        )
+        img = cplcore.Image(np.array(range(100 * 163)).reshape(163, 100), cplcore.Type.DOUBLE)
         m = cplcore.Mask(3, 3)
         res = img.duplicate()
         resbpm = img.duplicate()
         m = ~m
-        res = img.filter_mask(
-            m, cplcore.Filter.MEDIAN, cplcore.Border.FILTER, cplcore.Type.DOUBLE
-        )
+        res = img.filter_mask(m, cplcore.Filter.MEDIAN, cplcore.Border.FILTER, cplcore.Type.DOUBLE)
         img.reject(30, 30)
-        resbpm = img.filter_mask(
-            m, cplcore.Filter.MEDIAN, cplcore.Border.FILTER, cplcore.Type.DOUBLE
-        )
+        resbpm = img.filter_mask(m, cplcore.Filter.MEDIAN, cplcore.Border.FILTER, cplcore.Type.DOUBLE)
 
         for j in range(27, 33):
             for i in range(27, 33):
@@ -1871,14 +1804,10 @@ class TestImage:
         sigma = 10.0
         flux = 1000.0
         # Set the background
-        test_im = cplcore.Image.create_noise_uniform(
-            512, 512, cplcore.Type.DOUBLE, -1, 1
-        )
+        test_im = cplcore.Image.create_noise_uniform(512, 512, cplcore.Type.DOUBLE, -1, 1)
         # Put fake stars
         for i in range(nbpoints):
-            tmp_im = cplcore.Image.create_gaussian(
-                512, 512, cplcore.Type.DOUBLE, xpos[i], ypos[i], 10.0, sigma, sigma
-            )
+            tmp_im = cplcore.Image.create_gaussian(512, 512, cplcore.Type.DOUBLE, xpos[i], ypos[i], 10.0, sigma, sigma)
             tmp_im.multiply_scalar(flux / float(i + 1))
             test_im.add(tmp_im)
         imd = test_im
@@ -1902,14 +1831,10 @@ class TestImage:
         sigma = 10.0
         flux = 1000.0
         # Set the background
-        test_im = cplcore.Image.create_noise_uniform(
-            512, 512, cplcore.Type.DOUBLE, -1, 1
-        )
+        test_im = cplcore.Image.create_noise_uniform(512, 512, cplcore.Type.DOUBLE, -1, 1)
         # Put fake stars
         for i in range(nbpoints):
-            tmp_im = cplcore.Image.create_gaussian(
-                512, 512, cplcore.Type.DOUBLE, xpos[i], ypos[i], 10.0, sigma, sigma
-            )
+            tmp_im = cplcore.Image.create_gaussian(512, 512, cplcore.Type.DOUBLE, xpos[i], ypos[i], 10.0, sigma, sigma)
             tmp_im.multiply_scalar(flux / float(i + 1))
             test_im.add(tmp_im)
         imd = test_im
@@ -1931,14 +1856,10 @@ class TestImage:
         sigma = 10.0
         flux = 1000.0
         # Set the background
-        test_im = cplcore.Image.create_noise_uniform(
-            512, 512, cplcore.Type.DOUBLE, -1, 1
-        )
+        test_im = cplcore.Image.create_noise_uniform(512, 512, cplcore.Type.DOUBLE, -1, 1)
         # Put fake stars
         for i in range(nbpoints):
-            tmp_im = cplcore.Image.create_gaussian_like(
-                test_im, xpos[i], ypos[i], 10.0, sigma, sigma
-            )
+            tmp_im = cplcore.Image.create_gaussian_like(test_im, xpos[i], ypos[i], 10.0, sigma, sigma)
             tmp_im.multiply_scalar(flux / float(i + 1))
             test_im.add(tmp_im)
         imd = test_im
@@ -2049,9 +1970,7 @@ class TestImage:
         #      When compared to numpy.
         #      However it is yet to be checked so for now just compare against
         #      the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps)
 
     def test_fft_default(self, make_mock_image):
         mock_image = make_mock_image(dtype=np.complex128, width=256, height=256)
@@ -2067,9 +1986,7 @@ class TestImage:
         #       When compared to numpy.
         #       However it is yet to be checked so for now just compare against
         #       the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps)
 
     def test_fft_double(self, make_mock_image):
         "Test with just a single double image"
@@ -2087,9 +2004,7 @@ class TestImage:
         #       When compared to numpy.
         #       However it is yet to be checked so for now just compare against
         #       the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps)
 
     def test_fft_inverse(self, make_mock_image):
         mock_image = make_mock_image(dtype=np.complex128, width=256, height=256)
@@ -2105,9 +2020,7 @@ class TestImage:
         #       When compared to numpy.
         #       However it is yet to be checked so for now just compare against
         #       the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps)
 
     def test_fft_unnormalized(self, make_mock_image):
         pytest.importorskip(
@@ -2127,9 +2040,7 @@ class TestImage:
         #       When compared to numpy.
         #       However it is yet to be checked so for now just compare against
         #       the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres.imag), atol=np.finfo(np.double).eps)
 
     def test_fft_swap_halves(self, make_mock_image):
         mock_image = make_mock_image(dtype=np.complex128, width=256, height=256)
@@ -2138,14 +2049,10 @@ class TestImage:
         # How CPL "swap halves" is basically just swapping Quadrants around diagonally. 4th->1st, 3rd->2nd, 2nd->3rd, 1st->4th
         # Q1 is upper left, Q2 is upper right, Q3 is lower left, Q4 is lower right
         # Split into quadrants based on https://stackoverflow.com/questions/12811981/slicing-python-matrix-into-quadrants
-        Q1, Q2, Q3, Q4 = [
-            M for SubA in np.split(npres, 2, axis=0) for M in np.split(SubA, 2, axis=1)
-        ]
+        Q1, Q2, Q3, Q4 = [M for SubA in np.split(npres, 2, axis=0) for M in np.split(SubA, 2, axis=1)]
 
         # Merge the quadrants back together
-        bottom_half = np.concatenate(
-            (Q2, Q1), axis=1
-        )  # Q1 on the right, Q2 on the left
+        bottom_half = np.concatenate((Q2, Q1), axis=1)  # Q1 on the right, Q2 on the left
         top_half = np.concatenate((Q4, Q3), axis=1)  # Q4 on the left, Q3 on the right
 
         # Merge halves together
@@ -2161,17 +2068,15 @@ class TestImage:
         #      When compared to numpy.
         #      However it is yet to be checked so for now just compare against
         #      the negation of the imaginary component
-        assert np.allclose(
-            res_imag, np.negative(npres_swapped.imag), atol=np.finfo(np.double).eps
-        )
+        assert np.allclose(res_imag, np.negative(npres_swapped.imag), atol=np.finfo(np.double).eps)
 
     @pytest.mark.parametrize(
         "test_array",
-        (
+        [
             np.array(((1, 2), (3, 4)), dtype=np.intc),
             np.array(((1.1, 2.2), (3.3, 4.4)), dtype=np.single),
             np.array(((1.1, 2.2), (3.3, 4.4)), dtype=np.double),
-        ),
+        ],
         ids=("int", "float", "double"),
     )
     def test_as_array(self, test_array):
@@ -2181,8 +2086,26 @@ class TestImage:
         assert np.all(im.as_array() == test_array)
         assert im.as_array().dtype == test_array.dtype
 
+    def test_from_contiguous_numpy_array_uses_buffer_fast_path(self):
+        class FailingIterator:
+            def __iter__(self):
+                return self
+
+            def __next__(self):
+                raise AssertionError("Image construction should not iterate")
+
+        class NonIterableArray(np.ndarray):
+            def __iter__(self):
+                return FailingIterator()
+
+        arr = np.array(((1, 2), (3, 4)), dtype=np.intc).view(NonIterableArray)
+        im = cplcore.Image(arr)
+
+        np.testing.assert_array_equal(im.as_array(), arr)
+        assert im.as_array().dtype == arr.dtype
+
     @pytest.fixture(
-        scope="module",
+        scope="class",
         params=[
             {"type": cplcore.Type.INT, "expectation": does_not_raise()},
             {"type": cplcore.Type.FLOAT, "expectation": does_not_raise()},
@@ -2194,15 +2117,16 @@ class TestImage:
         ],  # testing all four datatypes
         ids=["Int", "Float", "Double", "BadComplex"],
     )
-    def small_image(self, request):
-        img = cplcore.Image(
+    @classmethod
+    def small_image(cls, request):
+        cls.img = cplcore.Image(
             [[37, -1837, -9], [451, -34, 1320], [974, -87, 387]],
             dtype=request.param["type"],
         )
-        return {"img": img, "expectation": request.param["expectation"]}
+        return {"img": cls.img, "expectation": request.param["expectation"]}
 
     @pytest.fixture(
-        scope="module",
+        scope="class",
         params=[
             {"window": None, "expectation": does_not_raise()},
             {"window": (0, 0, 1, 1), "expectation": does_not_raise()},
@@ -2213,9 +2137,7 @@ class TestImage:
             },
             {
                 "window": (-4, 0, -2, 1),
-                "expectation": pytest.raises(
-                    (cplcore.IllegalInputError, cplcore.AccessOutOfRangeError)
-                ),
+                "expectation": pytest.raises((cplcore.IllegalInputError, cplcore.AccessOutOfRangeError)),
             },
             {"window": (0.1, 1, 2, 1.95), "expectation": pytest.raises(RuntimeError)},
         ],
@@ -2228,130 +2150,81 @@ class TestImage:
             "BadFloat",
         ],
     )
-    def small_window(self, request):
+    @classmethod
+    def small_window(cls, request):
         return request.param
 
     def test_min(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_min() == pytest.approx(
-                        np.min(small_image["img"])
-                    )
-                else:
-                    assert small_image["img"].get_min(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        np.min(small_image["img"].extract(small_window["window"]))
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_min() == pytest.approx(np.min(small_image["img"]))
+            else:
+                assert small_image["img"].get_min(window=small_window["window"]) == pytest.approx(
+                    np.min(small_image["img"].extract(small_window["window"]))
+                )
 
     def test_max(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_max() == pytest.approx(
-                        np.max(small_image["img"])
-                    )
-                else:
-                    assert small_image["img"].get_max(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        np.max(small_image["img"].extract(small_window["window"]))
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_max() == pytest.approx(np.max(small_image["img"]))
+            else:
+                assert small_image["img"].get_max(window=small_window["window"]) == pytest.approx(
+                    np.max(small_image["img"].extract(small_window["window"]))
+                )
 
     def test_mean(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_mean() == pytest.approx(
-                        np.mean(small_image["img"])
-                    )
-                else:
-                    assert small_image["img"].get_mean(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        np.mean(small_image["img"].extract(small_window["window"]))
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_mean() == pytest.approx(np.mean(small_image["img"]))
+            else:
+                assert small_image["img"].get_mean(window=small_window["window"]) == pytest.approx(
+                    np.mean(small_image["img"].extract(small_window["window"]))
+                )
 
     def test_median(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_median() == pytest.approx(
-                        np.median(small_image["img"])
-                    )
-                else:
-                    if small_image["img"].type == cplcore.Type.INT:
-                        # pycpl uses integer arithmetic when calculating medians of integer images, numpy doesn't.
-                        assert small_image["img"].get_median(
-                            window=small_window["window"]
-                        ) == math.floor(
-                            np.median(
-                                small_image["img"].extract(small_window["window"])
-                            )
-                        )
-                    else:
-                        assert small_image["img"].get_median(
-                            window=small_window["window"]
-                        ) == pytest.approx(
-                            np.median(
-                                small_image["img"].extract(small_window["window"])
-                            )
-                        )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_median() == pytest.approx(np.median(small_image["img"]))
+            elif small_image["img"].type == cplcore.Type.INT:
+                # pycpl uses integer arithmetic when calculating medians of integer images, numpy doesn't.
+                assert small_image["img"].get_median(window=small_window["window"]) == math.floor(
+                    np.median(small_image["img"].extract(small_window["window"]))
+                )
+            else:
+                assert small_image["img"].get_median(window=small_window["window"]) == pytest.approx(
+                    np.median(small_image["img"].extract(small_window["window"]))
+                )
 
     def test_stdev(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_stdev() == pytest.approx(
-                        np.std(small_image["img"], ddof=1)
-                    )
-                else:
-                    assert small_image["img"].get_stdev(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        np.std(
-                            small_image["img"].extract(small_window["window"]), ddof=1
-                        )
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_stdev() == pytest.approx(np.std(small_image["img"], ddof=1))
+            else:
+                assert small_image["img"].get_stdev(window=small_window["window"]) == pytest.approx(
+                    np.std(small_image["img"].extract(small_window["window"]), ddof=1)
+                )
 
     def test_absflux(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_absflux() == pytest.approx(
-                        np.sum(np.absolute(small_image["img"]))
-                    )
-                else:
-                    assert small_image["img"].get_absflux(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        np.sum(
-                            np.absolute(
-                                small_image["img"].extract(small_window["window"])
-                            )
-                        )
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_absflux() == pytest.approx(np.sum(np.absolute(small_image["img"])))
+            else:
+                assert small_image["img"].get_absflux(window=small_window["window"]) == pytest.approx(
+                    np.sum(np.absolute(small_image["img"].extract(small_window["window"])))
+                )
 
     def test_get_centroid(self, small_image, small_window):
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    assert small_image["img"].get_centroid_y(), small_image[
-                        "img"
-                    ].get_centroid_x() == pytest.approx(
-                        ndimage.center_of_mass(np.array(small_image["img"]))
-                    )
-                else:
-                    assert small_image["img"].get_centroid_y(
-                        window=small_window["window"]
-                    ), small_image["img"].get_centroid_x(
-                        window=small_window["window"]
-                    ) == pytest.approx(
-                        ndimage.center_of_mass(
-                            np.array(small_image["img"].extract(small_window["window"]))
-                        )
-                    )
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                assert small_image["img"].get_centroid_y(), small_image["img"].get_centroid_x() == pytest.approx(
+                    ndimage.center_of_mass(np.array(small_image["img"]))
+                )
+            else:
+                assert small_image["img"].get_centroid_y(window=small_window["window"]), small_image[
+                    "img"
+                ].get_centroid_x(window=small_window["window"]) == pytest.approx(
+                    ndimage.center_of_mass(np.array(small_image["img"].extract(small_window["window"])))
+                )
 
     def test_median_dev(self, small_image, small_window):
         def mad(data, axis=None):
@@ -2359,23 +2232,15 @@ class TestImage:
                 return np.floor(np.median(data, axis)), np.mean(
                     np.absolute(data - np.floor(np.median(data, axis)), axis)
                 )
-            else:
-                return np.median(data, axis), np.mean(
-                    np.absolute(data - np.median(data, axis))
-                )
+            return np.median(data, axis), np.mean(np.absolute(data - np.median(data, axis)))
 
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    my_mad = mad(small_image["img"])
-                    assert small_image["img"].get_median_dev() == pytest.approx(my_mad)
-                else:
-                    my_mad_window = mad(
-                        small_image["img"].extract(small_window["window"])
-                    )
-                    assert small_image["img"].get_median_dev(
-                        window=small_window["window"]
-                    ) == pytest.approx(my_mad_window)
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                my_mad = mad(small_image["img"])
+                assert small_image["img"].get_median_dev() == pytest.approx(my_mad)
+            else:
+                my_mad_window = mad(small_image["img"].extract(small_window["window"]))
+                assert small_image["img"].get_median_dev(window=small_window["window"]) == pytest.approx(my_mad_window)
 
     def test_mad(self, small_image, small_window):
         def mad(data, axis=None):
@@ -2383,23 +2248,15 @@ class TestImage:
                 return np.floor(np.median(data, axis)), np.floor(
                     np.median(np.absolute(data - np.floor(np.median(data, axis)), axis))
                 )
-            else:
-                return np.median(data, axis), np.median(
-                    np.absolute(data - np.median(data, axis))
-                )
+            return np.median(data, axis), np.median(np.absolute(data - np.median(data, axis)))
 
-        with small_window["expectation"]:
-            with small_image["expectation"]:
-                if small_window["window"] is None:
-                    my_mad = mad(small_image["img"])
-                    assert small_image["img"].get_mad() == pytest.approx(my_mad)
-                else:
-                    my_mad_window = mad(
-                        small_image["img"].extract(small_window["window"])
-                    )
-                    assert small_image["img"].get_mad(
-                        window=small_window["window"]
-                    ) == pytest.approx(my_mad_window)
+        with small_window["expectation"], small_image["expectation"]:
+            if small_window["window"] is None:
+                my_mad = mad(small_image["img"])
+                assert small_image["img"].get_mad() == pytest.approx(my_mad)
+            else:
+                my_mad_window = mad(small_image["img"].extract(small_window["window"]))
+                assert small_image["img"].get_mad(window=small_window["window"]) == pytest.approx(my_mad_window)
 
     def test_dump_stdout(self):
         # for some reason we can't capture stdout using capsys
@@ -2446,7 +2303,7 @@ class TestImage:
 	2	2	-12
 """  # noqa
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         assert contents == expect
@@ -2456,7 +2313,7 @@ class TestImage:
         img = cplcore.Image(list_2d, cplcore.Type.INT)
         val = img.dump(window=(0, 0, img.width - 1, img.height - 1), show=False)
 
-        assert type(val) == str
+        assert type(val) is str
         expect = """#----- image: 1 <= x <= 2, 1 <= y <= 2 -----
 	X	Y	value
 	1	1	5
@@ -2479,9 +2336,7 @@ class TestImage:
         list_2d = [[5, 6], [19, -12]]
         img = cplcore.Image(list_2d, cplcore.Type.INT)
         repr_val = repr(img).strip()
-        assert (
-            repr_val == """Image with 2 X 2 pixel(s) of type 'int' and 0 bad pixel(s)"""
-        )
+        assert repr_val == """Image with 2 X 2 pixel(s) of type 'int' and 0 bad pixel(s)"""
 
     def test_to_type(self):
         list_2d = [[5.1, 6.4], [19.6, -12.88], [4.5352, 9.4938]]
@@ -2524,7 +2379,7 @@ class TestImage:
         assert img[2][1] == pytest.approx(9.4938)
 
     @pytest.mark.parametrize(
-        "pycpl_type,np_type",
+        ("pycpl_type", "np_type"),
         [
             (cplcore.Type.INT, np.intc),
             (cplcore.Type.FLOAT, np.single),
@@ -2543,7 +2398,7 @@ class TestImage:
         assert img.as_array().dtype == arr.dtype
 
     @pytest.mark.parametrize(
-        "pycpl_type,np_type",
+        ("pycpl_type", "np_type"),
         [
             (cplcore.Type.INT, np.intc),
             (cplcore.Type.FLOAT, np.single),
@@ -2558,7 +2413,7 @@ class TestImage:
         assert np.sum(img) == pytest.approx(21)
 
     @pytest.mark.parametrize(
-        "pycpl_type,np_type",
+        ("pycpl_type", "np_type"),
         [
             (cplcore.Type.INT, np.intc),
             (cplcore.Type.FLOAT, np.single),
@@ -2569,17 +2424,13 @@ class TestImage:
         ids=("int", "float", "double", "complex-float", "complex-double"),
     )
     def test_numpy_round_trip(self, pycpl_type, np_type):
-        if pycpl_type in {cplcore.Type.FLOAT_COMPLEX, cplcore.Type.DOUBLE_COMPLEX}:
-            pytest.xfail(
-                reason="Conversion of numpy arrays to Images does not currently work for arrays with complex types, see PIPE-11023"
-            )
         img1 = cplcore.Image([[1, 2, 3], [4, 5, 6]], dtype=pycpl_type)
         np_img = img1.as_array()
         img2 = cplcore.Image(np_img)
         assert img1 == img2
 
     @pytest.mark.parametrize(
-        "border_mode,expectation",
+        ("border_mode", "expectation"),
         [
             (
                 cplcore.Border.FILTER,
@@ -2734,9 +2585,7 @@ class TestImage:
         img = cplcore.Image(list_2d, cplcore.Type.INT)
         assert img.shape == (6, 2)
         xyprofile = cplcore.Vector.zeros(10)  # cplcore.Vector.zeros(10)
-        value, confidence = img.get_interpolated(
-            800.5, 20.5, xyprofile, 20.0, xyprofile, 20.0
-        )
+        value, confidence = img.get_interpolated(800.5, 20.5, xyprofile, 20.0, xyprofile, 20.0)
         # x, y here are not image pixel locations
 
     def test_extract_subsample(self):
@@ -2842,9 +2691,7 @@ class TestImage:
             _ = img[3]
 
     def test_getter_numpy_double(self):
-        list_2d = np.array(
-            [[5.90123, -918203123.90], [5.10123, -918203123.10]], np.double
-        )
+        list_2d = np.array([[5.90123, -918203123.90], [5.10123, -918203123.10]], np.double)
         img1 = cplcore.Image(list_2d)
 
         assert img1[0][0] == 5.90123
@@ -2853,9 +2700,7 @@ class TestImage:
         assert img1[1][1] == -918203123.10
 
     def test_setter_numpy_double(self):
-        list_2d = np.array(
-            [[5.90123, -918203123.90], [5.10123, -918203123.10]], np.double
-        )
+        list_2d = np.array([[5.90123, -918203123.90], [5.10123, -918203123.10]], np.double)
         img1 = cplcore.Image(list_2d)
 
         assert img1[0][0] == 5.90123
@@ -3309,9 +3154,7 @@ class TestImage:
             img.set_pixels([-70, -80 - 88.8e2j, -90], 11)
 
     def set_pixel_double_complex(self):
-        list_2d = np.array(
-            [5e5 + 6j, -3e3 - 6e6j, 0], [99e9 + 94e9j, -559e5 + 1e1j, -50 + 4e4j]
-        )
+        list_2d = np.array([5e5 + 6j, -3e3 - 6e6j, 0], [99e9 + 94e9j, -559e5 + 1e1j, -50 + 4e4j])
         img = cplcore.Image(list_2d, cplcore.Type.DOUBLE_COMPLEX)
         assert img.shape == (2, 3)  # (height, width) = (y, x)
         assert img.type == cplcore.Type.DOUBLE_COMPLEX

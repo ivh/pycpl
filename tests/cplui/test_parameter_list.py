@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,10 +14,10 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-import pytest
-import subprocess
 import re
+import subprocess
 
+import pytest
 from cpl import core as cplcore
 from cpl import ui as cplui
 
@@ -107,9 +107,7 @@ class TestParameterList:
         assert pret.default == -5.0
         assert pret.value == -5.0
 
-    @pytest.mark.xfail(
-        reason="Equality operator does not currently work. See PIPE-10998."
-    )
+    @pytest.mark.xfail(reason="Equality operator does not currently work. See PIPE-10998.")
     def test_equal(self):
         plist1 = cplui.ParameterList()
         p1 = cplui.ParameterValue(
@@ -229,7 +227,7 @@ Parameter at 0x600003ad0a80: class 02 (Value), type 20000 (double)
   Values:        Current: -5    Default: -5
 """
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
 

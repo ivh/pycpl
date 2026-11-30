@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,10 +15,10 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import os
-import pytest
 import sys
 
 import cpl.core as cplcore
+import pytest
 
 do_bench = False
 
@@ -32,13 +32,13 @@ class TestMatrix:
         diff = cplcore.Matrix(first)
         diff.subtract(second)
 
-        difval = max((abs(e) for row in diff for e in row))
+        difval = max(abs(e) for row in diff for e in row)
         return difval <= tolerance
 
     @pytest.mark.xfail(reason="Machine translated CPL tests with multiple errors.")
     def test_main(self):
-        import sys
         import math
+        import sys
 
         nreps = 1
         nelem = 70
@@ -91,7 +91,7 @@ class TestMatrix:
         # INVALID         void(None.stdev())
         matrix = cplcore.Matrix(4, 4, a3097)
         value = matrix.stdev()
-        assert 0 <= value
+        assert value >= 0
         matrix = cplcore.Matrix(4, 4, a3097)
         matrix
         copia = cplcore.Matrix(4, 1, b3097)
@@ -100,15 +100,16 @@ class TestMatrix:
             xsolv = matrix.solve(copia)
 
             xsolv
-            print("%s" % ("Compute determinant of an ill-conditioned matrix"))
+            print("{}".format("Compute determinant of an ill-conditioned matrix"))
             assert math.isclose(0, matrix.determinant(), abs_tol=sys.float_info.epsilon)
         except cplcore.Error as es:
             try:
                 es.raise_last()
             except cplcore.SingularMatrixError:
                 print(
-                    "cpl_matrix_solve() classified a near-singular matrix as singular. This is not a bug, but it indicates that cpl_matrix_solve() is less accurate on this computer. This loss of accuracy may be caused by compiling CPL with optimization"
-                    % ()
+                    "cpl_matrix_solve() classified a near-singular matrix as singular. This is not a bug, but it "
+                    "indicates that cpl_matrix_solve() is less accurate on this computer. This loss of accuracy may "
+                    "be caused by compiling CPL with optimization".format()
                 )
                 assert math.isclose(matrix.determinant(), 0, abs_tol=0)
 
@@ -128,8 +129,8 @@ class TestMatrix:
                 es.raise_last()
             except cplcore.SingularMatrixError:
                 print(
-                    "cpl_matrix_solve() classified a near-singular matrix as singular. This is not a bug, but it indicates that cpl_matrix_solve() is less accurate on this computer"
-                    % ()
+                    "cpl_matrix_solve() classified a near-singular matrix as singular. This is not a bug, but it "
+                    "indicates that cpl_matrix_solve() is less accurate on this computer".format()
                 )
                 xsolv = cplcore.Matrix(copia)
 
@@ -139,14 +140,14 @@ class TestMatrix:
             except cplcore.Error as es:
                 es.raise_last()
 
-        print("%s" % ("Creating the test matrix... "))
+        print("{}".format("Creating the test matrix... "))
         matrix = cplcore.Matrix(7, 10)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
         r = 7
         c = 10
-        print("%s" % ("Creating another test matrix... "))
+        print("{}".format("Creating another test matrix... "))
         matrix = cplcore.Matrix(r, c)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
@@ -154,15 +155,15 @@ class TestMatrix:
         matrix.fill(13.565656565)
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of constant matrix... " % (i, j))
+                print("Check element %ld, %ld of constant matrix... " % (i, j))  # noqa: UP031
                 assert math.isclose(13.565656565, matrix[i][j], abs_tol=0.000001)
 
         matrix = cplcore.Matrix(3, 3)
         for i in range(3):
             matrix[i][i] = 1
 
-        print("%s" % ("Checking if matrix is identity... "))
-        assert 1 == matrix.is_identity(-1.0)
+        print("{}".format("Checking if matrix is identity... "))
+        assert matrix.is_identity(-1.0) == 1
 
         dArray = [9 + i * 0.01 for i in range(nelem)]
         assert len(dArray) == nelem
@@ -174,56 +175,56 @@ class TestMatrix:
         for i in range(5):
             matrix[i][i] = dArray[i]
 
-        print("%s" % ("Checking if matrix is diagonal... "))
-        assert 1 == matrix.is_diagonal(-1.0)
+        print("{}".format("Checking if matrix is diagonal... "))
+        assert matrix.is_diagonal(-1.0) == 1
 
-        print("%s" % ("Creating the final test matrix... "))
+        print("{}".format("Creating the final test matrix... "))
         matrix = cplcore.Matrix(7, 10, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
-        print("%s" % ("Reading a matrix element... "))
+        print("{}".format("Reading a matrix element... "))
         assert math.isclose(9.57, matrix[5][7], abs_tol=0.001)
 
-        print("%s" % ("Writing a matrix element... "))
+        print("{}".format("Writing a matrix element... "))
         matrix[6][5] = 1.00
 
-        print("%s" % ("Reading just written matrix element... "))
+        print("{}".format("Reading just written matrix element... "))
         assert math.isclose(1.00, matrix[6][5], abs_tol=0.001)
 
-        print("%s" % ("Copy a matrix... "))
+        print("{}".format("Copy a matrix... "))
         copia = cplcore.Matrix(matrix)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Subtract original from copy... "))
+        print("{}".format("Subtract original from copy... "))
         assert copia.subtract(matrix)
 
-        print("%s" % ("Check if result is zero... "))
-        assert 1 == copia.is_zero(-1)
+        print("{}".format("Check if result is zero... "))
+        assert copia.is_zero(-1) == 1
 
-        print("%s" % ("Extracting submatrix... "))
+        print("{}".format("Extracting submatrix... "))
         copia = matrix.extract(2, 3, 1, 1, 4, 3)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Reading a submatrix element... "))
+        print("{}".format("Reading a submatrix element... "))
         assert math.isclose(9.44, copia[2][1], abs_tol=0.001)
 
-        print("%s" % ("Extracting submatrix (beyond upper boundaries)... "))
+        print("{}".format("Extracting submatrix (beyond upper boundaries)... "))
         copia = matrix.extract(4, 4, 1, 1, 1000, 1000)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Reading new submatrix element... "))
+        print("{}".format("Reading new submatrix element... "))
         assert math.isclose(9.55, copia[1][1], abs_tol=0.001)
 
-        print("%s" % ("Extracting submatrix (step 3, beyond boundaries)... "))
+        print("{}".format("Extracting submatrix (step 3, beyond boundaries)... "))
         copia = matrix.extract(0, 0, 3, 3, 1000, 1000)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Reading new submatrix element... "))
+        print("{}".format("Reading new submatrix element... "))
         assert math.isclose(9.33, copia[1][1], abs_tol=0.001)
 
         # INVALID         null=None.extract_row(1)
@@ -248,14 +249,14 @@ class TestMatrix:
                 matrix.extract_column(-1)
             except cplcore.Error as es:
                 es.raise_last()
-        print("%s" % ("Copy one row... "))
+        print("{}".format("Copy one row... "))
         copia = matrix.extract_row(2)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         c = matrix.width
         for i in range(c):
-            print("Check element %ld of copied row... " % (i))
+            print(f"Check element {i} of copied row... ")
             assert math.isclose(matrix[2][i], copia[0][i], abs_tol=0.00001)
 
         value = 9.00
@@ -263,23 +264,23 @@ class TestMatrix:
             dArray[i] = value
             value += 0.01
 
-        print("%s" % ("Copy main diagonal... "))
+        print("{}".format("Copy main diagonal... "))
         copia = matrix.extract_diagonal(0)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         r = matrix.height
         for i in range(r):
-            print("Check element %ld of copied diagonal... " % (i))
+            print(f"Check element {i} of copied diagonal... ")
             assert math.isclose(matrix[i][i], copia[i][0], abs_tol=0.00001)
 
-        print("%s" % ("Copy third diagonal... "))
+        print("{}".format("Copy third diagonal... "))
         copia = matrix.extract_diagonal(2)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         for i in range(r):
-            print("Check element %ld of copied third diagonal... " % (i))
+            print(f"Check element {i} of copied third diagonal... ")
             assert math.isclose(matrix[i][i + 2], copia[i][0], abs_tol=0.00001)
 
         value = 9.00
@@ -287,66 +288,66 @@ class TestMatrix:
             dArray[i] = value
             value += 0.01
 
-        print("%s" % ("A new test matrix... "))
+        print("{}".format("A new test matrix... "))
         matrix = cplcore.Matrix(10, 7, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
-        print("%s" % ("Copy main diagonal (vertical)... "))
+        print("{}".format("Copy main diagonal (vertical)... "))
         copia = matrix.extract_diagonal(0)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         c = matrix.width
         for i in range(c):
-            print("Check element %ld of copied diagonal (vertical)... " % (i))
+            print(f"Check element {i} of copied diagonal (vertical)... ")
             assert math.isclose(matrix[i][i], copia[0][i], abs_tol=0.00001)
 
-        print("%s" % ("Copy second diagonal (vertical)... "))
+        print("{}".format("Copy second diagonal (vertical)... "))
         copia = matrix.extract_diagonal(1)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         for i in range(c):
-            print("Check element %ld of copied second diagonal (vertical)... " % (i))
+            print(f"Check element {i} of copied second diagonal (vertical)... ")
             assert math.isclose(matrix[i + 1][i], copia[0][i], abs_tol=0.00001)
 
-        print("%s" % ("Write same value to entire matrix... "))
+        print("{}".format("Write same value to entire matrix... "))
         assert matrix.fill(3.33)
 
         c = matrix.width
         r = c * matrix.height
         for i in range(r):
-            print("Check element %ld, %ld of matrix... " % (i / c, i % c))
+            print(f"Check element {i / c}, {i % c} of matrix... ")
             assert math.isclose(3.33, matrix[int(i / c)][int(i % c)], abs_tol=0.00001)
 
-        print("%s" % ("Write 2 to row 4..."))
+        print("{}".format("Write 2 to row 4..."))
         assert matrix.fill_row(2.0, 4)
 
         for i in range(c):
-            print("Check element %ld of constant row... " % (i))
+            print(f"Check element {i} of constant row... ")
             assert math.isclose(2.0, matrix[4][i], abs_tol=0.00001)
 
-        print("%s" % ("Write 9.99 to column 2..."))
+        print("{}".format("Write 9.99 to column 2..."))
         assert matrix.fill_column(9.99, 2)
 
         r = matrix.height
         for i in range(r):
-            print("Check element %ld of constant column... " % (i))
+            print(f"Check element {i} of constant column... ")
             assert math.isclose(9.99, matrix[i][2], abs_tol=0.00001)
 
-        print("%s" % ("Write 1.11 to main diagonal..."))
+        print("{}".format("Write 1.11 to main diagonal..."))
         assert matrix.fill_diagonal(1.11, 0)
 
         for i in range(c):
-            print("Check element %ld of constant main diagonal... " % (i))
+            print(f"Check element {i} of constant main diagonal... ")
             assert math.isclose(1.11, matrix[i][i], abs_tol=0.00001)
 
-        print("%s" % ("Write 1.11 to second diagonal..."))
+        print("{}".format("Write 1.11 to second diagonal..."))
         assert matrix.fill_diagonal(1.10, -1)
 
         for i in range(c):
-            print("Check element %ld of constant second diagonal... " % (i))
+            print(f"Check element {i} of constant second diagonal... ")
             assert math.isclose(1.1, matrix[i + 1][i], abs_tol=0.00001)
 
         value = 9.00
@@ -354,12 +355,12 @@ class TestMatrix:
             dArray[i] = value
             value += 0.01
 
-        print("%s" % ("One more test matrix... "))
+        print("{}".format("One more test matrix... "))
         matrix = cplcore.Matrix(7, 10, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
-        print("%s" % ("Copying square submatrix... "))
+        print("{}".format("Copying square submatrix... "))
         copia = matrix.extract(0, 0, 1, 1, 4, 4)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
@@ -368,31 +369,31 @@ class TestMatrix:
         c = copia.width
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of submatrix... " % (i, j))
+                print(f"Check element {i}, {j} of submatrix... ")
                 assert math.isclose(matrix[i][j], copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Subtracting constant from submatrix... "))
+        print("{}".format("Subtracting constant from submatrix... "))
         assert copia.add_scalar(-8.0)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of modified submatrix... " % (i, j))
+                print(f"Check element {i}, {j} of modified submatrix... ")
                 assert math.isclose(matrix[i][j] - 8.0, copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Writing submatrix into matrix..."))
+        print("{}".format("Writing submatrix into matrix..."))
         assert matrix.copy(copia, 2, 2)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of modified matrix... " % (i + 2, j + 2))
+                print(f"Check element {i + 2}, {j + 2} of modified matrix... ")
                 assert math.isclose(copia[i][j], matrix[i + 2][j + 2], abs_tol=0.00001)
 
-        print("%s" % ("Writing same value into submatrix... "))
+        print("{}".format("Writing same value into submatrix... "))
         assert matrix.fill_window(0, 1, 1, 4, 3)
 
         for i in range(1, 4):
             for j in range(1, 3):
-                print("Check element %ld, %ld of constant submatrix... " % (i, j))
+                print(f"Check element {i}, {j} of constant submatrix... ")
                 assert math.isclose(0, matrix[i][j], abs_tol=0.00001)
 
         value = 9.00
@@ -403,12 +404,12 @@ class TestMatrix:
         copia = cplcore.Matrix(matrix)
         r = copia.height
         c = copia.width
-        print("%s" % ("Writing same value into submatrix (beyond borders)... "))
+        print("{}".format("Writing same value into submatrix (beyond borders)... "))
         assert matrix.fill_window(0, 2, 2, 10, 10)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of overwritten matrix... " % (i, j))
+                print(f"Check element {i}, {j} of overwritten matrix... ")
                 if (i > 1) and (j > 1):
                     assert math.isclose(0, matrix[i][j], abs_tol=0.00001)
 
@@ -423,7 +424,7 @@ class TestMatrix:
         copy = cplcore.Matrix(matrix)
         r = copia.height
         c = copia.width
-        print("%s" % ("Shift matrix elements by +1,0... "))
+        print("{}".format("Shift matrix elements by +1,0... "))
         assert matrix.shift(1, 0)
 
         code = TestMatrix.shift_brute(copy, 1, 0)
@@ -431,18 +432,14 @@ class TestMatrix:
         assert TestMatrix.isclose(matrix, copy, 0)
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of first shifted matrix... " % (i, j))
+                print(f"Check element {i}, {j} of first shifted matrix... ")
                 if i > (r - 2):
-                    assert math.isclose(
-                        copia[i][j], matrix[(i + 1) - r][j], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i + 1) - r][j], abs_tol=0.00001)
 
                 else:
-                    assert math.isclose(
-                        copia[i][j], matrix[(i + 1) - r][j], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i + 1) - r][j], abs_tol=0.00001)
 
-        print("%s" % ("Shift matrix elements by -1,+1... "))
+        print("{}".format("Shift matrix elements by -1,+1... "))
         assert matrix.shift(-1, 1)
 
         code = TestMatrix.shift_brute(copy, -1, 1)
@@ -450,16 +447,14 @@ class TestMatrix:
         assert TestMatrix.isclose(matrix, copy, 0)
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of second shifted matrix... " % (i, j))
+                print(f"Check element {i}, {j} of second shifted matrix... ")
                 if j > (c - 2):
-                    assert math.isclose(
-                        copia[i][j], matrix[i][(j + 1) - c], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[i][(j + 1) - c], abs_tol=0.00001)
 
                 else:
                     assert math.isclose(copia[i][j], matrix[i][j + 1], abs_tol=0.00001)
 
-        print("%s" % ("Shift matrix elements by +4,+3... "))
+        print("{}".format("Shift matrix elements by +4,+3... "))
         assert matrix.shift(4, 3)
 
         code = TestMatrix.shift_brute(copy, 4, 3)
@@ -467,28 +462,20 @@ class TestMatrix:
         assert TestMatrix.isclose(matrix, copy, 0)
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of third shifted matrix... " % (i, j))
+                print(f"Check element {i}, {j} of third shifted matrix... ")
                 if (j > (c - 5)) and (i > (r - 5)):
-                    assert math.isclose(
-                        copia[i][j], matrix[(i + 4) - r][(j + 4) - c], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i + 4) - r][(j + 4) - c], abs_tol=0.00001)
 
                 elif j > (c - 5):
-                    assert math.isclose(
-                        copia[i][j], matrix[i + 4][(j + 4) - c], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[i + 4][(j + 4) - c], abs_tol=0.00001)
 
                 elif i > (r - 5):
-                    assert math.isclose(
-                        copia[i][j], matrix[(i + 4) - r][j + 4], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i + 4) - r][j + 4], abs_tol=0.00001)
 
                 else:
-                    assert math.isclose(
-                        copia[i][j], matrix[i + 4][j + 4], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[i + 4][j + 4], abs_tol=0.00001)
 
-        print("%s" % ("Shift matrix elements by -8,-8... "))
+        print("{}".format("Shift matrix elements by -8,-8... "))
         assert matrix.shift(-8, -8)
 
         code = TestMatrix.shift_brute(copy, -8, -8)
@@ -496,26 +483,18 @@ class TestMatrix:
         assert TestMatrix.isclose(matrix, copy, 0)
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of fourth shifted matrix... " % (i, j))
+                print(f"Check element {i}, {j} of fourth shifted matrix... ")
                 if (j < 4) and (i < 4):
-                    assert math.isclose(
-                        copia[i][j], matrix[(i - 4) + r][(j - 4) + c], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i - 4) + r][(j - 4) + c], abs_tol=0.00001)
 
                 elif j < 4:
-                    assert math.isclose(
-                        copia[i][j], matrix[i - 4][(j - 4) + c], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[i - 4][(j - 4) + c], abs_tol=0.00001)
 
                 elif i < 4:
-                    assert math.isclose(
-                        copia[i][j], matrix[(i - 4) + r][j - 4], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[(i - 4) + r][j - 4], abs_tol=0.00001)
 
                 else:
-                    assert math.isclose(
-                        copia[i][j], matrix[i - 4][j - 4], abs_tol=0.00001
-                    )
+                    assert math.isclose(copia[i][j], matrix[i - 4][j - 4], abs_tol=0.00001)
 
         code = matrix.shift(4, 4)
         # DELETED cpl_test_eq_error_macro(code, CPL_ERROR_NONE
@@ -540,12 +519,12 @@ class TestMatrix:
 
         # INVALID         code=None.shift(1, 1)
         copia = cplcore.Matrix(matrix)
-        print("%s" % ("Chop matrix... "))
+        print("{}".format("Chop matrix... "))
         assert matrix.threshold_small(9.505)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of chopped matrix... " % (i, j))
+                print(f"Check element {i}, {j} of chopped matrix... ")
                 if copia[i][j] < 9.505:
                     assert math.isclose(0, matrix[i][j], abs_tol=0.00001)
 
@@ -555,17 +534,17 @@ class TestMatrix:
         dArray = [9 + i * 0.01 for i in range(nelem)]
         assert len(dArray) == nelem
 
-        print("%s" % ("Creating one more test matrix... "))
+        print("{}".format("Creating one more test matrix... "))
         matrix = cplcore.Matrix(7, 10, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
         copia = cplcore.Matrix(matrix)
-        print("%s" % ("Swap rows 1 and 3... "))
+        print("{}".format("Swap rows 1 and 3... "))
         assert matrix.swap_rows(1, 3)
 
         for j in range(c):
-            print("Check column %ld of row swapped matrix... " % (j))
+            print(f"Check column {j} of row swapped matrix... ")
             assert math.isclose(copia[1][j], matrix[3][j], abs_tol=0.00001)
             assert math.isclose(copia[3][j], matrix[1][j], abs_tol=0.00001)
 
@@ -575,11 +554,11 @@ class TestMatrix:
             matrix[int(i / 10)][i % 10] = value
             value += 0.01
 
-        print("%s" % ("Swap columns 1 and 3... "))
+        print("{}".format("Swap columns 1 and 3... "))
         assert matrix.swap_columns(1, 3)
 
         for i in range(r):
-            print("Check row %ld of column swapped matrix... " % (i))
+            print(f"Check row {i} of column swapped matrix... ")
             assert math.isclose(copia[i][1], matrix[i][3], abs_tol=0.00001)
             assert math.isclose(copia[i][1], matrix[i][3], abs_tol=0.00001)
 
@@ -588,69 +567,65 @@ class TestMatrix:
             dArray[i] = value
             value += 0.01
 
-        print("%s" % ("Creating 5x5 square matrix... "))
+        print("{}".format("Creating 5x5 square matrix... "))
         copia = cplcore.Matrix(5, 5)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Writing upper left 5x5 of matrix into copy..."))
+        print("{}".format("Writing upper left 5x5 of matrix into copy..."))
         assert copia.copy(matrix, 0, 0)
 
-        print("%s" % ("Swapping row 1 with column 1... "))
+        print("{}".format("Swapping row 1 with column 1... "))
         assert copia.swap_rowcolumn(1)
 
         for i in range(5):
-            print("Check row/column element %ld of swapped matrix... " % (i))
+            print(f"Check row/column element {i} of swapped matrix... ")
             assert math.isclose(matrix[i][1], copia[1][i], abs_tol=0.00001)
             assert math.isclose(matrix[i][1], copia[1][i], abs_tol=0.00001)
 
         copia = cplcore.Matrix(matrix)
-        print("%s" % ("Flip matrix upside down... "))
+        print("{}".format("Flip matrix upside down... "))
         assert matrix.flip_rows()
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of row-flipped matrix... " % (i, j))
-                assert math.isclose(
-                    copia[i][j], matrix[(r - i) - 1][j], abs_tol=0.00001
-                )
+                print(f"Check element {i}, {j} of row-flipped matrix... ")
+                assert math.isclose(copia[i][j], matrix[(r - i) - 1][j], abs_tol=0.00001)
 
-        print("%s" % ("Flip matrix left right... "))
+        print("{}".format("Flip matrix left right... "))
         assert matrix.flip_columns()
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of row-flipped matrix... " % (i, j))
-                assert math.isclose(
-                    copia[i][j], matrix[(r - i) - 1][(c - j) - 1], abs_tol=0.00001
-                )
+                print(f"Check element {i}, {j} of row-flipped matrix... ")
+                assert math.isclose(copia[i][j], matrix[(r - i) - 1][(c - j) - 1], abs_tol=0.00001)
 
         value = 9.00
         for i in range(nelem):
             dArray[i] = value
             value += 0.01
 
-        print("%s" % ("Compute transpose... "))
+        print("{}".format("Compute transpose... "))
         copia = matrix.transpose_create()
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of transposed matrix... " % (i, j))
+                print(f"Check element {i}, {j} of transposed matrix... ")
                 assert math.isclose(matrix[i][j], copia[j][i], abs_tol=0.00001)
 
-        print("%s" % ("Sort matrix rows... "))
+        print("{}".format("Sort matrix rows... "))
         assert copia.sort_rows(1)
 
-        print("%s" % ("Flip matrix left right (again)... "))
+        print("{}".format("Flip matrix left right (again)... "))
         assert copia.flip_columns()
 
-        print("%s" % ("Sort matrix columns... "))
+        print("{}".format("Sort matrix columns... "))
         assert copia.sort_columns(1)
 
         copia = cplcore.Matrix(matrix)
-        print("%s" % ("Delete rows 2 to 4... "))
+        print("{}".format("Delete rows 2 to 4... "))
         assert matrix.erase_rows(2, 3)
 
         k = 0
@@ -659,11 +634,11 @@ class TestMatrix:
                 break
 
             for j in range(c):
-                print("Check element %ld, %ld of row-deleted matrix... " % (k, j))
+                print(f"Check element {k}, {j} of row-deleted matrix... ")
                 assert math.isclose(copia[i][j], matrix[k][j], abs_tol=0.00001)
 
             k += 1
-        print("%s" % ("Delete columns 2 to 4... "))
+        print("{}".format("Delete columns 2 to 4... "))
         assert matrix.erase_columns(2, 3)
 
         k = 0
@@ -675,7 +650,7 @@ class TestMatrix:
                 if (j > 1) and (j < 5):
                     break
 
-                print("Check element %ld, %ld of row-deleted matrix... " % (k, j))
+                print(f"Check element {k}, {j} of row-deleted matrix... ")
                 assert math.isclose(copia[i][j], matrix[k][j], abs_tol=0.00001)
                 l += 1
             k += 1
@@ -683,139 +658,131 @@ class TestMatrix:
         dArray = [9 + i * 0.01 for i in range(nelem)]
         assert len(dArray) == nelem
 
-        print("%s" % ("Creating the steenth test matrix... "))
+        print("{}".format("Creating the steenth test matrix... "))
         matrix = cplcore.Matrix(7, 10, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
         copia = cplcore.Matrix(matrix)
-        print("%s" % ("Cut a frame around matrix... "))
+        print("{}".format("Cut a frame around matrix... "))
         assert matrix.resize(-2, -2, -2, -2)
 
         for i in range(2, r - 2):
             for j in range(2, c - 2):
-                print("Check element %ld, %ld of cropped matrix... " % (i - 2, j - 2))
+                print(f"Check element {i - 2}, {j - 2} of cropped matrix... ")
                 assert math.isclose(matrix[i - 2][j - 2], copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Add a frame around matrix... "))
+        print("{}".format("Add a frame around matrix... "))
         assert matrix.resize(2, 2, 2, 2)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of expanded matrix... " % (i, j))
+                print(f"Check element {i}, {j} of expanded matrix... ")
                 if (((i > 1) and (i < (r - 2))) and (j > 1)) and (j < (c - 2)):
                     assert math.isclose(copia[i][j], matrix[i][j], abs_tol=0.00001)
 
                 else:
                     assert math.isclose(0, matrix[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Reframe a matrix... "))
+        print("{}".format("Reframe a matrix... "))
         assert matrix.resize(-2, 2, 2, -2)
 
         dArray = [9 + i * 0.01 for i in range(nelem)]
         assert len(dArray) == nelem
 
-        print("%s" % ("Creating matrix for merging test... "))
+        print("{}".format("Creating matrix for merging test... "))
         matrix = cplcore.Matrix(7, 10, dArray)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
-        print("%s" % ("Creating second matrix for merging test... "))
+        print("{}".format("Creating second matrix for merging test... "))
         copia = matrix.extract(0, 0, 1, 1, 7, 1)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         product = cplcore.Matrix(copia)
-        print("%s" % ("Horizontal merging... "))
+        print("{}".format("Horizontal merging... "))
         assert copia.append(matrix, 0)
 
         for i in range(r):
             for j in range(c):
-                print(
-                    "Check element %ld, %ld of horizontally merged matrix... "
-                    % (i, j + 1)
-                )
+                print(f"Check element {i}, {j + 1} of horizontally merged matrix... ")
                 assert math.isclose(matrix[i][j], copia[i][j + 1], abs_tol=0.00001)
 
         for i in range(r):
-            print("Check element %ld, %d of horizontally merged matrix... " % (i, 0))
+            print(f"Check element {i}, 0 of horizontally merged matrix... ")
             assert math.isclose(product[i][0], copia[i][0], abs_tol=0.00001)
 
-        print("%s" % ("Creating third matrix for merging test... "))
+        print("{}".format("Creating third matrix for merging test... "))
         copia = matrix.extract(0, 0, 1, 1, 4, 10)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         product = cplcore.Matrix(copia)
-        print("%s" % ("Vertical merging... "))
+        print("{}".format("Vertical merging... "))
         assert copia.append(matrix, 1)
 
         for i in range(4):
             for j in range(c):
-                print("Check element %ld, %ld of vertically merged matrix... " % (i, j))
+                print(f"Check element {i}, {j} of vertically merged matrix... " % (i, j))
                 assert math.isclose(product[i][j], copia[i][j], abs_tol=0.00001)
 
         for i in range(r):
             for j in range(c):
-                print(
-                    "Check element %ld, %ld of vertically merged matrix... "
-                    % (i + 4, j)
-                )
+                print(f"Check element {i + 4}, {j} of vertically merged matrix... " % (i + 4, j))
                 assert math.isclose(matrix[i][j], copia[i + 4][j], abs_tol=0.00001)
 
-        print("%s" % ("Create matrix for add test... "))
+        print("{}".format("Create matrix for add test... "))
         copia = cplcore.Matrix(matrix)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Adding two matrices... "))
+        print("{}".format("Adding two matrices... "))
         assert copia.add(matrix)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of sum matrix... " % (i, j))
+                print(f"Check element {i}, {j} of sum matrix... ")
                 assert math.isclose(matrix[i][j] * 2, copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Subtracting two matrices... "))
+        print("{}".format("Subtracting two matrices... "))
         assert copia.subtract(matrix)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of diff matrix... " % (i, j))
+                print(f"Check element {i}, {j} of diff matrix... ")
                 assert math.isclose(matrix[i][j], copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Multiply two matrices... "))
+        print("{}".format("Multiply two matrices... "))
         assert copia.multiply(matrix)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of mult matrix... " % (i, j))
-                assert math.isclose(
-                    matrix[i][j] * matrix[i][j], copia[i][j], abs_tol=0.00001
-                )
+                print(f"Check element {i}, {j} of mult matrix... ")
+                assert math.isclose(matrix[i][j] * matrix[i][j], copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Divide two matrices... "))
+        print("{}".format("Divide two matrices... "))
         assert copia.divide(matrix)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of ratio matrix... " % (i, j))
+                print(f"Check element {i}, {j} of ratio matrix... ")
                 assert math.isclose(matrix[i][j], copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Divide a matrix by 2... "))
+        print("{}".format("Divide a matrix by 2... "))
         assert copia.multiply_scalar(1.0 / 2.0)
 
         for i in range(r):
             for j in range(c):
-                print("Check element %ld, %ld of half matrix... " % (i, j))
+                print(f"Check element {i}, {j} of half matrix... ")
                 assert math.isclose(matrix[i][j] / 2, copia[i][j], abs_tol=0.00001)
 
-        print("%s" % ("Creating first matrix for product... "))
+        print("{}".format("Creating first matrix for product... "))
         matrix = cplcore.Matrix(3, 4)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
-        print("%s" % ("Creating second matrix for product... "))
+        print("{}".format("Creating second matrix for product... "))
         copia = cplcore.Matrix(4, 5)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
@@ -826,7 +793,7 @@ class TestMatrix:
         while i < 3:
             for j in range(4):
                 k += 1
-                print("Writing to element %ld of the first matrix... " % (k))
+                print(f"Writing to element {k} of the first matrix... ")
                 matrix[i][j] = value
                 value += 1
 
@@ -837,62 +804,62 @@ class TestMatrix:
         while i < 4:
             for j in range(5):
                 k += 1
-                print("Writing to element %ld of the second matrix... " % (k))
+                print(f"Writing to element {k} of the second matrix... ")
                 copia[i][j] = value
                 value += 1
 
             i += 1
-        print("%s" % ("Matrix product... "))
+        print("{}".format("Matrix product... "))
         product = matrix.product(copia)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         product
 
-        print("%s" % ("Check element 0, 0 of product... "))
+        print("{}".format("Check element 0, 0 of product... "))
         assert math.isclose(10.0, product[0][0], abs_tol=0.00001)
 
-        print("%s" % ("Check element 0, 1 of product... "))
+        print("{}".format("Check element 0, 1 of product... "))
         assert math.isclose(16.0, product[0][1], abs_tol=0.00001)
 
-        print("%s" % ("Check element 0, 2 of product... "))
+        print("{}".format("Check element 0, 2 of product... "))
         assert math.isclose(22.0, product[0][2], abs_tol=0.00001)
 
-        print("%s" % ("Check element 0, 3 of product... "))
+        print("{}".format("Check element 0, 3 of product... "))
         assert math.isclose(28.0, product[0][3], abs_tol=0.00001)
 
-        print("%s" % ("Check element 0, 4 of product... "))
+        print("{}".format("Check element 0, 4 of product... "))
         assert math.isclose(34.0, product[0][4], abs_tol=0.00001)
 
-        print("%s" % ("Check element 1, 0 of product... "))
+        print("{}".format("Check element 1, 0 of product... "))
         assert math.isclose(-30.0, product[1][0], abs_tol=0.00001)
 
-        print("%s" % ("Check element 1, 1 of product... "))
+        print("{}".format("Check element 1, 1 of product... "))
         assert math.isclose(-8.0, product[1][1], abs_tol=0.00001)
 
-        print("%s" % ("Check element 1, 2 of product... "))
+        print("{}".format("Check element 1, 2 of product... "))
         assert math.isclose(14.0, product[1][2], abs_tol=0.00001)
 
-        print("%s" % ("Check element 1, 3 of product... "))
+        print("{}".format("Check element 1, 3 of product... "))
         assert math.isclose(36.0, product[1][3], abs_tol=0.00001)
 
-        print("%s" % ("Check element 1, 4 of product... "))
+        print("{}".format("Check element 1, 4 of product... "))
         assert math.isclose(58.0, product[1][4], abs_tol=0.00001)
 
-        print("%s" % ("Check element 2, 0 of product... "))
+        print("{}".format("Check element 2, 0 of product... "))
         assert math.isclose(-70.0, product[2][0], abs_tol=0.00001)
 
-        print("%s" % ("Check element 2, 1 of product... "))
+        print("{}".format("Check element 2, 1 of product... "))
         assert math.isclose(-32.0, product[2][1], abs_tol=0.00001)
 
-        print("%s" % ("Check element 2, 2 of product... "))
+        print("{}".format("Check element 2, 2 of product... "))
         assert math.isclose(6.0, product[2][2], abs_tol=0.00001)
 
-        print("%s" % ("Check element 2, 3 of product... "))
+        print("{}".format("Check element 2, 3 of product... "))
         assert math.isclose(44.0, product[2][3], abs_tol=0.00001)
 
-        print("%s" % ("Check element 2, 4 of product... "))
+        print("{}".format("Check element 2, 4 of product... "))
         assert math.isclose(82.0, product[2][4], abs_tol=0.00001)
 
-        print("%s" % ("Creating coefficient matrix... "))
+        print("{}".format("Creating coefficient matrix... "))
         matrix = cplcore.Matrix(3, 3)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
@@ -906,31 +873,31 @@ class TestMatrix:
         matrix[2][0] = 0
         matrix[2][1] = 1
         matrix[2][2] = -2
-        print("%s" % ("Find min pos 2... "))
+        print("{}".format("Find min pos 2... "))
         r, c = matrix.minpos()
 
-        print("%s" % ("Check min row pos 2..."))
-        assert 1 == r
+        print("{}".format("Check min row pos 2..."))
+        assert r == 1
 
-        print("%s" % ("Check min col pos 2..."))
-        assert 1 == c
+        print("{}".format("Check min col pos 2..."))
+        assert c == 1
 
-        print("%s" % ("Check min value 2... "))
+        print("{}".format("Check min value 2... "))
         assert math.isclose(-2.0, matrix.min(), abs_tol=0.0001)
 
-        print("%s" % ("Find max pos 2... "))
+        print("{}".format("Find max pos 2... "))
         r, c = matrix.maxpos()
 
-        print("%s" % ("Check max row pos 2..."))
-        assert 1 == r
+        print("{}".format("Check max row pos 2..."))
+        assert r == 1
 
-        print("%s" % ("Check max col pos 2..."))
-        assert 2 == c
+        print("{}".format("Check max col pos 2..."))
+        assert c == 2
 
-        print("%s" % ("Check max value 2... "))
+        print("{}".format("Check max value 2... "))
         assert math.isclose(2.0, matrix.max(), abs_tol=0.0001)
 
-        print("%s" % ("Creating nonhomo matrix... "))
+        print("{}".format("Creating nonhomo matrix... "))
         copia = cplcore.Matrix(3, 1)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
@@ -939,59 +906,59 @@ class TestMatrix:
         copia[1][0] = 4
         copia[2][0] = 2
         matrix.dump()
-        print("%s" % ("Compute determinant of a regular matrix"))
+        print("{}".format("Compute determinant of a regular matrix"))
         assert math.isclose(5.0, matrix.determinant(), abs_tol=sys.float_info.epsilon)
 
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
-        print("%s" % ("Solving a linear system... "))
+        print("{}".format("Solving a linear system... "))
         product = matrix.solve(copia)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         product
 
-        print("%s" % ("Check linear system solution, x = 4... "))
+        print("{}".format("Check linear system solution, x = 4... "))
         assert math.isclose(4.0, product[0][0], abs_tol=0.0001)
 
-        print("%s" % ("Check linear system solution, y = -2... "))
+        print("{}".format("Check linear system solution, y = -2... "))
         assert math.isclose(-2.0, product[1][0], abs_tol=0.0001)
 
-        print("%s" % ("Check linear system solution, z = -2... "))
+        print("{}".format("Check linear system solution, z = -2... "))
         assert math.isclose(-2.0, product[2][0], abs_tol=0.0001)
 
-        print("%s" % ("Least squares... "))
+        print("{}".format("Least squares... "))
         product = matrix.solve_normal(copia)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         product
 
-        print("%s" % ("Creating 1x1 matrix to invert... "))
+        print("{}".format("Creating 1x1 matrix to invert... "))
         matrix = cplcore.Matrix(1, 1)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
 
         matrix[0][0] = 2
-        print("%s" % ("Compute determinant of a 1x1-matrix"))
+        print("{}".format("Compute determinant of a 1x1-matrix"))
         assert math.isclose(2.0, matrix.determinant(), abs_tol=0)
 
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
-        print("%s" % ("Invert 1x1 matrix... "))
+        print("{}".format("Invert 1x1 matrix... "))
         copia = matrix.invert_create()
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
-        print("%s" % ("Product by 1x1 inverse... "))
+        print("{}".format("Product by 1x1 inverse... "))
         product = matrix.product(copia)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         product
 
-        print("%s" % ("Checking if 1x1 product is identity... "))
-        assert 1 == product.is_identity(-1.0)
+        print("{}".format("Checking if 1x1 product is identity... "))
+        assert product.is_identity(-1.0) == 1
 
         product = matrix.product(copia)
         # DELETED cpl_test_eq_error_macro(code, CPL_ERROR_NONE
         k = product.is_identity(-1.0)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
-        assert 1 == k
+        assert k == 1
 
-        print("%s" % ("Creating matrix to invert... "))
+        print("{}".format("Creating matrix to invert... "))
         matrix = cplcore.Matrix(2, 2)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         matrix
@@ -1001,20 +968,20 @@ class TestMatrix:
         matrix[1][0] = -1
         matrix[1][1] = 2
         matrix.dump()
-        print("%s" % ("Invert matrix... "))
+        print("{}".format("Invert matrix... "))
         copia = matrix.invert_create()
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         copia
 
         copia.dump()
-        print("%s" % ("Product by inverse... "))
+        print("{}".format("Product by inverse... "))
         product = matrix.product(copia)
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         product
 
         product.dump()
-        print("%s" % ("Checking if product is identity... "))
-        assert 1 == product.is_identity(-1.0)
+        print("{}".format("Checking if product is identity... "))
+        assert product.is_identity(-1.0) == 1
 
         assert matrix.set_size(2, 2)
         assert copia.set_size(2, 1)
@@ -1025,7 +992,7 @@ class TestMatrix:
         assert copia.fill(1.0)
         matrix.dump()
         copia.dump()
-        print("Try to solve a 2 X 2 singular system" % ())
+        print("Try to solve a 2 X 2 singular system")
         with pytest.raises(cplcore.SingularMatrixError):
             try:
                 matrix.solve(copia)
@@ -1033,7 +1000,7 @@ class TestMatrix:
                 es.raise_last()
 
         xtrue = cplcore.Matrix(1, 1)
-        print("%s" % ("Compute determinant of a singular matrix"))
+        print("{}".format("Compute determinant of a singular matrix"))
         assert math.isclose(0, matrix.determinant(), abs_tol=0)
 
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
@@ -1046,15 +1013,12 @@ class TestMatrix:
         except cplcore.Error as e:
             dvalzero = matrix.determinant()
 
-            print("%s" % ("Compute determinant of a singular matrix"))
+            print("{}".format("Compute determinant of a singular matrix"))
             assert math.isclose(0, dvalzero, abs_tol=0)
 
-        print(
-            "Try to solve increasingly large systems Ax=b, with A(i,j) = 1/(2*n-(1+i+j)) and x(j) = 1"
-            % ()
-        )
+        print("Try to solve increasingly large systems Ax=b, with A(i,j) = 1/(2*n-(1+i+j)) and x(j) = 1")
         size = subnelem
-        while 1 < (nreps * nelem):
+        while (nreps * nelem) > 1:
             assert xtrue.set_size(size, 1)
             assert xtrue.fill(1.0)
             assert TestMatrix.fill_illcond(matrix, size)
@@ -1072,27 +1036,21 @@ class TestMatrix:
             assert xsolv.subtract(xtrue)
             error = TestMatrix.get_2norm_1(xsolv)
             print(
-                "2-norm of residual with ill-conditioned %d x %d [DBL_EPSILON]: %g"
-                % (size, size, residual / sys.float_info.epsilon)
+                f"2-norm of residual with ill-conditioned {size} x {size} [DBL_EPSILON]: "
+                f"{residual / sys.float_info.epsilon}"
             )
-            print(
-                "2-norm of error on solution with ill-conditioned %d x %d : %g"
-                % (size, size, error)
-            )
+            print(f"2-norm of error on solution with ill-conditioned {size} x {size} : {error}")
             xsolv.dump()
 
             if is_done:
                 print(
-                    "Stopping at n=%d, because the most significant bit of at least one element in the solution is wrong, x_min=%g, x_max=%g"
-                    % (size, x_min, x_max)
+                    f"Stopping at n={size}, because the most significant bit of at least one element in the solution"
+                    f"is wrong, x_min={x_min}, x_max={x_max}"
                 )
                 break
 
             size += 1
-        print(
-            "Try to solve increasingly large systems A^TAx=A^Tb, with A(i,j) = 1/(2*n-(1+i+j)) and x(j) = 1"
-            % ()
-        )
+        print("Try to solve increasingly large systems A^TAx=A^Tb, with A(i,j) = 1/(2*n-(1+i+j)) and x(j) = 1")
         k = 0
         did_fail = False
         for size in range(1, nreps * nelem):
@@ -1107,7 +1065,7 @@ class TestMatrix:
                 except cplcore.Error as es:
                     es.raise_last()
             except cplcore.SingularMatrixError:
-                assert xsolv == None
+                assert xsolv is None
                 did_fail = True
 
                 break
@@ -1123,52 +1081,38 @@ class TestMatrix:
             assert xsolv.subtract(xtrue)
             error = TestMatrix.get_2norm_1(xsolv)
             print(
-                "2-norm of residual with ill-conditioned %d x %d (normal) [DBL_EPSILON]: %g"
-                % (size, size, residual / sys.float_info.epsilon)
+                f"2-norm of residual with ill-conditioned {size} x {size} (normal) [DBL_EPSILON]: "
+                f"{residual / sys.float_info.epsilon}"
             )
-            print(
-                "2-norm of error on solution with ill-conditioned %d x %d (normal): %g"
-                % (size, size, error)
-            )
+            print(f"2-norm of error on solution with ill-conditioned {size} x {size} (normal): {error}")
             xsolv.dump()
 
             if is_done:
                 print(
-                    "Stopping at n=%d, because the most significant bit of at least one element in the solution is wrong, x_min=%g, x_max=%g"
-                    % (size, x_min, x_max)
+                    f"Stopping at n={size}, because the most significant bit of at least one element in the solution "
+                    f"is wrong, x_min={x_min}, x_max={x_max}"
                 )
                 break
 
             k += 1
         if did_fail:
-            assert 6 <= k
+            assert k >= 6
 
-        print(
-            "Compute the determinant of increasingly large matrices, with A(i,j) = 1/(1+abs(i-j))"
-            % ()
-        )
+        print("Compute the determinant of increasingly large matrices, with A(i,j) = 1/(1+abs(i-j))")
         try:
             try:
                 for size in range(1, nelem * nreps):
                     assert TestMatrix.fill_test(matrix, size, size)
                     value = matrix.determinant()
-                    print(
-                        "Determinant of %d by %d test-matrix: %g" % (size, size, value)
-                    )
+                    print(f"Determinant of {size} by {size} test-matrix: {value}")
 
-                print("Stopping at n=%d, with a determinant of %g" % (size, value))
+                print(f"Stopping at n={size}, with a determinant of {value}")
             except cplcore.Error as es:
                 es.raise_last()
         except cplcore.Error:
-            print(
-                "Stopping at n=%d, because the determinant was truncated to zero"
-                % (size)
-            )
+            print(f"Stopping at n={size}, because the determinant was truncated to zero")
 
-        print(
-            "Compute the determinant of increasingly large ill-conditioned matrices, with A(i,j) = 1/(2*n-(1+i+j))"
-            % ()
-        )
+        print("Compute the determinant of increasingly large ill-conditioned matrices, with A(i,j) = 1/(2*n-(1+i+j))")
 
         size = 1
         try:
@@ -1176,19 +1120,13 @@ class TestMatrix:
                 while True:
                     assert TestMatrix.fill_illcond(matrix, size)
                     value = matrix.determinant()
-                    print(
-                        "Determinant of %d by %d ill-conditioned-matrix: %g"
-                        % (size, size, value)
-                    )
+                    print(f"Determinant of {size} by {size} ill-conditioned-matrix: {value}")
 
                     size += 1
             except cplcore.Error as es:
                 es.raise_last()
         except cplcore.Error:
-            print(
-                "Stopping at n=%d, because the determinant was truncated to zero"
-                % (size)
-            )
+            print(f"Stopping at n={size}, because the determinant was truncated to zero")
 
     @classmethod
     def fill_illcond(cls, self, size):
@@ -1227,35 +1165,40 @@ class TestMatrix:
 
         return sqrt(norm)
 
-    @pytest.mark.parametrize("nsize", [400 if do_bench else 40])
-    @pytest.mark.parametrize("n", [10 if do_bench else 1])
-    def bench_solve_normal(self, nsize, n):
-        xtrue = cplcore.Matrix(1, 1)
-        matrix = cplcore.Matrix(1, 1)
-        assert xtrue.set_size(nsize, 1)
-        assert xtrue.fill(1.0)
-        assert TestMatrix.fill_test(matrix, nsize, nsize)
-        product = matrix.product(xtrue)
-        product
-        bytes = n * TestMatrix.get_bytes_cplcore.Matrix(matrix)
-        secs = os.times().user
-        for i in range(n):
-            xsolv = matrix.solve_normal(product)
-            xsolv
+    # FIXME: flops0 is used in the following, but it is not defined anywhere.
+    #        Either find a way to define the variable or review the usefulness
+    #        of this function. If it does not provide any benefit consider
+    #        removing it. Note this is intended to be the python equivalent of
+    #        the cpl_matrix_solve_normal_bench test.
 
-        secs = os.times().user - secs
-        print(
-            "Speed while solving with size %d X %d in %g secs [Mflop/s]: %g (%g)"
-            % (
-                nsize,
-                nsize,
-                secs / float(i),
-                (float(flops0) / secs) / 1e6,
-                float(flops0),
-            )
-        )
-        if secs > 0:
-            print("Processing rate [MB/s]: %g" % ((1e-6 * float(bytes)) / secs))
+    # @pytest.mark.parametrize("nsize", [400 if do_bench else 40])
+    # @pytest.mark.parametrize("n", [10 if do_bench else 1])
+    # def bench_solve_normal(self, nsize, n):
+    #     xtrue = cplcore.Matrix(1, 1)
+    #     matrix = cplcore.Matrix(1, 1)
+    #     assert xtrue.set_size(nsize, 1)
+    #     assert xtrue.fill(1.0)
+    #     assert TestMatrix.fill_test(matrix, nsize, nsize)
+    #     product = matrix.product(xtrue)
+    #     product
+    #     bytes = n * TestMatrix.get_bytes_cplcore.Matrix(matrix)
+    #     secs = os.times().user
+    #     for i in range(n):
+    #         xsolv = matrix.solve_normal(product)
+    #         xsolv
+    #     secs = os.times().user - secs
+    #     print(
+    #         "Speed while solving with size %d X %d in %g secs [Mflop/s]: %g (%g)"
+    #         % (
+    #             nsize,
+    #             nsize,
+    #             secs / float(i),
+    #             (float(flops0) / secs) / 1e6,
+    #             float(flops0),
+    #         )
+    #     )
+    #     if secs > 0:
+    #         print("Processing rate [MB/s]: %g" % ((1e-6 * float(bytes)) / secs))
 
     @pytest.mark.parametrize("nsize", [128])
     @pytest.mark.parametrize("n", [100 if do_bench else 1])
@@ -1270,18 +1213,15 @@ class TestMatrix:
             # DELETED cpl_test_eq_error_macro(error, CPL_ERROR_NONE
 
         secs = os.times().user - secs
-        print(
-            "Time spent transposing %d %dx%d matrices [s]: %g" % (n, nsize, nsize, secs)
-        )
+        print(f"Time spent transposing {n} {nsize}x{nsize} matrices [s]: {secs}")
         if secs > 0:
-            print("Processing rate [MB/s]: %g" % ((1e-6 * float(bytes)) / secs))
+            print(f"Processing rate [MB/s]: {(1e-6 * float(bytes)) / secs}")
 
     @classmethod
     def product_bilinear_brute(cls, A, B):
         C = cplcore.Matrix(B.height, B.width)
         error = C.product_transpose(A, B)
-        self = B.product(C)
-        return self
+        return B.product(C)
 
     @classmethod
     def shift_brute(cls, matrix, rshift, cshift):
@@ -1348,9 +1288,7 @@ class TestMatrix:
     @pytest.mark.parametrize("nr", range(1, 12))
     @pytest.mark.parametrize("nc", range(1, 12))
     def product_bilinear(self, nr, nc):
-        ffunc, fbrute, selfm, brute, tfunc, tbrute = TestMatrix.product_bilinear_impl(
-            nr, nc
-        )
+        ffunc, fbrute, selfm, brute, tfunc, tbrute = TestMatrix.product_bilinear_impl(nr, nc)
 
         assert ffunc == fbrute
         assert TestMatrix.isclose(self, brute, 250.0 * sys.float_info.epsilon)
@@ -1358,21 +1296,16 @@ class TestMatrix:
     @pytest.mark.parametrize("nr", [100, 500])
     @pytest.mark.parametrize("nc", [100, 500])
     def bench_product_bilinear(self, nr, nc):
-        ffunc, fbrute, selfm, brute, tfunc, tbrute = TestMatrix.product_bilinear_impl(
-            nr, nc
-        )
+        ffunc, fbrute, selfm, brute, tfunc, tbrute = TestMatrix.product_bilinear_impl(nr, nc)
 
         assert ffunc == fbrute
         assert TestMatrix.isclose(self, brute, 250.0 * sys.float_info.epsilon)
 
-        print(
-            "Time spent on B * A * B', B: %ldx%ld [s]: %g <=> %g (brute force)"
-            % (nr, nc, tfunc, tbrute)
-        )
+        print(f"Time spent on B * A * B', B: {nr}x{nc} [s]: {tfunc} <=> {tbrute} (brute force)")
         if (tfunc > 0) and (tbrute > 0):
             print(
-                "Speed while computing B * A * B', B: %ldx%ld [Mflop/s]: %g <=> %g (brute force)"
-                % (nr, nc, (float(ffunc) / tfunc) / 1e6, (float(fbrute) / tbrute) / 1e6)
+                f"Speed while computing B * A * B', B: {nr}x{nc} [Mflop/s]: {(float(ffunc) / tfunc) / 1e6} "
+                f"<=> {(float(fbrute) / tbrute) / 1e6} (brute force)"
             )
 
     """
@@ -1383,9 +1316,7 @@ class TestMatrix:
         TestMatrix.test_banded(1000, 2)
     """
 
-    @pytest.mark.parametrize(
-        "args", [[10, 1], [10, 2], *([[400, 10], [1000, 2]] if do_bench else [])]
-    )
+    @pytest.mark.parametrize("args", [[10, 1], [10, 2], *([[400, 10], [1000, 2]] if do_bench else [])])
     def test_banded(self, args):
         nc, np = args
         A = cplcore.Matrix.zeros(nc, nc)

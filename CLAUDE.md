@@ -166,7 +166,7 @@ test-command = "pytest -q --ignore={project}/tests/test_regression.py {project}/
 ```
 
 `tests/` is PyCPL's suite, `tests-hdrl/` is PyHDRL's — both pristine upstream, kept like
-`src/` and replaced wholesale on an upgrade. 1170 + 330 tests, about 30 s per wheel.
+`src/` and replaced wholesale on an upgrade. 1196 + 346 tests, about 45 s per wheel.
 
 Three things about that command are deliberate:
 
@@ -482,8 +482,16 @@ When ESO releases new versions:
 | `bind_image` (hdrlcore) | `bind_hdrl_image` |
 | `bind_imagelist` (hdrlcore) | `bind_hdrl_imagelist` |
 | `bind_types` (hdrldebug) | `bind_hdrl_types` |
+| `release_python_error_classes` (hdrlcore) | `release_hdrl_python_error_classes` |
 
-**pycpl.cpp**: Small file with module init code, manual merge if needed.
+New ones turn up wherever both upstreams add the same global function (PyHDRL 1.0.1 /
+PyCPL 1.0.5 brought the last one, for PIPE-13187): diff both module-init files
+(`pycpl.cpp`, `pyhdrl.cpp`) against the previous release and rename before building.
+
+**pycpl.cpp**: Small file with module init code, manual merge if needed. It merges
+upstream's `pycpl.cpp` and `pyhdrl.cpp`, and also resets `hdrl.core.Value.__module__`
+to `"hdrl.core"`: in one module, `bind_value` would publish it as `cpl.hdrl.core`, which
+pickle cannot import (upstream's `test_value.py` catches this).
 
 **Upstream sources**: https://ftp.eso.org/pub/dfs/pipelines/libraries/{pycpl,pyhdrl,cpl,hdrl}/
 

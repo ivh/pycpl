@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -15,12 +15,11 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 import math
+import subprocess
 import sys
 
 import numpy as np
 import pytest
-import subprocess
-
 from cpl import core as cplcore
 
 
@@ -187,9 +186,7 @@ class TestBivector:
             vfile_write.write("\n")  # Fails (2)
             vfile_write.write("89172 62.212\n")  # OK
             vfile_write.write("# 1 2 234Anything\n ")  # Fails (1)
-            vfile_write.write(
-                " # 1239024 12312\n "
-            )  # Fails (1) with leading whitespace
+            vfile_write.write(" # 1239024 12312\n ")  # Fails (1) with leading whitespace
             vfile_write.write("-104 2235\n")  # OK
             vfile_write.write("20012_912837\n")  # Fails (3)
             vfile_write.write("11.1289\t2\n")  # OK
@@ -260,12 +257,8 @@ class TestBivector:
         tmp_fun = cplcore.Bivector(sinus)
 
         sinus = cplcore.Bivector.read(filename)
-        np.testing.assert_allclose(
-            tmp_fun.x, sinus.x, atol=48.0 * float(np.finfo(np.float32).eps)
-        )
-        np.testing.assert_allclose(
-            tmp_fun.y, sinus.y, atol=6.0 * float(np.finfo(np.float32).eps)
-        )
+        np.testing.assert_allclose(tmp_fun.x, sinus.x, atol=48.0 * float(np.finfo(np.float32).eps))
+        np.testing.assert_allclose(tmp_fun.y, sinus.y, atol=6.0 * float(np.finfo(np.float32).eps))
 
         tmp_fun = cplcore.Bivector.zeros(1024)
         tmp_fun.x = sinus.x.copy()
@@ -299,9 +292,7 @@ class TestBivector:
         tmp_fun = sinus.interpolate_linear(tmp_fun.x)
         data_y = tmp_fun.y
         assert math.isclose(data_y[0], 0, abs_tol=np.finfo(np.float32).eps)
-        assert math.isclose(
-            data_y[int(1024 / 2)], 0, abs_tol=10 * sys.float_info.epsilon
-        )
+        assert math.isclose(data_y[int(1024 / 2)], 0, abs_tol=10 * sys.float_info.epsilon)
         assert math.isclose(1.0, data_y[int(1024 / 4)], abs_tol=1.0 / 1024)
         assert math.isclose(-1.0, data_y[int((3 * 1024) / 4)], abs_tol=1.0 / 1024)
 
@@ -309,9 +300,7 @@ class TestBivector:
         tmp_fun.x = sinus.x.copy()
         tmp_fun.y.fill(0)
         tmp_fun = sinus.interpolate_linear(tmp_fun.x)
-        np.testing.assert_allclose(
-            tmp_fun.y, sinus.y, atol=10.0 * sys.float_info.epsilon
-        )
+        np.testing.assert_allclose(tmp_fun.y, sinus.y, atol=10.0 * sys.float_info.epsilon)
 
         vec1 = cplcore.Vector(linear)
         source = cplcore.Bivector((vec1, vec1))
@@ -347,15 +336,13 @@ class TestBivector:
         to_sort.sort(reverse=True, mode=cplcore.SortMode.BY_Y)
         assert list(to_sort.y) == sorted(to_sort.y, reverse=True)
 
-    random_sizes = [1, 21, 41, 100, 1001]
+    random_sizes = (1, 21, 41, 100, 1001)
 
     @pytest.mark.parametrize("size", random_sizes)
     def test_random_sort(self, size):
         assert size >= 1
         # Create a Bivector of the specified size filled with random numbers
-        random_numbers = cplcore.Image.create_noise_uniform(
-            size, 2, cplcore.Type.DOUBLE, -1.0, 1.0
-        )
+        random_numbers = cplcore.Image.create_noise_uniform(size, 2, cplcore.Type.DOUBLE, -1.0, 1.0)
         random_bivector = cplcore.Bivector((random_numbers[0], random_numbers[1]))
 
         # Sort by X and by Y, both ascending and descending, and check that it is sorted.
@@ -407,7 +394,7 @@ class TestBivector:
 #-----------------------
 """  # noqa
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         assert contents == outp

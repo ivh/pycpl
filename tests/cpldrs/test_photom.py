@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -14,10 +14,9 @@
 # You should have received a copy of the GNU General Public License
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
+import cpl
 import numpy as np
 import pytest
-
-import cpl
 
 CPL_PHYS_Wien = 2.8977685e-3
 CPL_PHYS_C = 299792458.0
@@ -38,7 +37,7 @@ def fill_blackbody_test(out_unit, evalpoints, in_unit, temp):
     """
     print(evalpoints)
     spectrum = cpl.drs.photom.fill_blackbody(out_unit, evalpoints, in_unit, temp)
-    assert 0.0 < spectrum[0]
+    assert spectrum[0] > 0.0
     if out_unit == cpl.drs.photom.Unit.ENERGYRADIANCE:
         if in_unit == cpl.drs.photom.Unit.LENGTH:
             xtpt = CPL_PHYS_Wien / temp  # wavelength
@@ -67,7 +66,7 @@ def fill_blackbody_test(out_unit, evalpoints, in_unit, temp):
         wl = evalpoints
         has_peak = False  # Find and use known peak
         if in_unit == cpl.drs.photom.Unit.LENGTH:
-            assert 0.0 < wl[0]
+            assert wl[0] > 0.0
             for i in range(1, spectrum.size):
                 assert wl[i - 1] < wl[i]
                 if sp[i - 1] < sp[i]:
@@ -88,7 +87,7 @@ def fill_blackbody_test(out_unit, evalpoints, in_unit, temp):
                 else:
                     # Must be monotonely decreasing
                     assert sp[i] < sp[i - 1]
-            assert 0.0 < wl[spectrum.size - 1]
+            assert wl[spectrum.size - 1] > 0.0
     return spectrum  # Return resulting vector
 
 
@@ -118,9 +117,7 @@ class TestPhotom:
         )
 
     def test_fill_blackbody_less(self, wavelengths):
-        fill_blackbody_test(
-            cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp
-        )
+        fill_blackbody_test(cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp)
 
     def test_vxc(self, wavelengths):
         # Run previous tests but store the results
@@ -130,21 +127,13 @@ class TestPhotom:
             cpl.drs.photom.Unit.LENGTH,
             temp,
         )
-        less_result = fill_blackbody_test(
-            cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp
-        )
-        vxc, delta = cpl.core.Vector.correlate(
-            less_result, energyradiance_result, half_search
-        )
+        less_result = fill_blackbody_test(cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp)
+        vxc, delta = cpl.core.Vector.correlate(less_result, energyradiance_result, half_search)
         assert delta == half_search
-        assert np.isclose(
-            vxc[int(half_search)], 1.0, atol=np.finfo(np.double).eps * FUNCTION_SIZE
-        )
+        assert np.isclose(vxc[int(half_search)], 1.0, atol=np.finfo(np.double).eps * FUNCTION_SIZE)
 
     def test_frequency_mode_photonradiance(self, wavelengths):
-        frequencies = cpl.core.Vector(
-            [CPL_PHYS_C / wavelength for wavelength in wavelengths]
-        )
+        frequencies = cpl.core.Vector([CPL_PHYS_C / wavelength for wavelength in wavelengths])
         fill_blackbody_test(
             cpl.drs.photom.Unit.PHOTONRADIANCE,
             frequencies,
@@ -153,9 +142,7 @@ class TestPhotom:
         )
 
     def test_frequency_mode_energyradiance(self, wavelengths):
-        frequencies = cpl.core.Vector(
-            [CPL_PHYS_C / wavelength for wavelength in wavelengths]
-        )
+        frequencies = cpl.core.Vector([CPL_PHYS_C / wavelength for wavelength in wavelengths])
         fill_blackbody_test(
             cpl.drs.photom.Unit.ENERGYRADIANCE,
             frequencies,
@@ -165,13 +152,9 @@ class TestPhotom:
 
     def test_incompatible_illegal_input_temp(self, wavelengths):
         with pytest.raises(cpl.core.IllegalInputError):
-            fill_blackbody_test(
-                cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, 0.0
-            )
+            fill_blackbody_test(cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, 0.0)
 
     def test_incompatible_illegal_input_wavelength(self, wavelengths):
         wavelengths[0] = 0.0
         with pytest.raises(cpl.core.IllegalInputError):
-            fill_blackbody_test(
-                cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp
-            )
+            fill_blackbody_test(cpl.drs.photom.Unit.LESS, wavelengths, cpl.drs.photom.Unit.LENGTH, temp)

@@ -256,3 +256,9 @@ bind_wcs(py::module& m)
                         error_data_obj.release().ptr());
       });
 }
+
+void
+release_wcslib_error_class()
+{
+  WCSLibError_pyclass = py::object();
+}

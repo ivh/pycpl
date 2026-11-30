@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -25,10 +25,15 @@ from warnings import warn
 # esorex tool for comparison
 #
 # REQUIRED ENVIRONMENT VARIABLES:
-# RECIPE_DIR: contains esopipes-plugins/giraffe, default value is dependent on the platform and compile flags of the C++ library. may be /usr/local or /opt/local
-# REGTESTS: contains 'sof' directory, with .sof files immediately within. Default is $PWD/pipedata/regression/giraffe.
-# REGTESTS_{RAW,STATIC,CALIB}: environment variables used by the above .sof files. This defaults to $REGTESTS/{raw,static,data}
-# ESOREX_EXE: points at the esorex executable. Defaults to the esorex from $PATH
+# RECIPE_DIR: contains esopipes-plugins/giraffe, default value is dependent
+#     on the platform and compile flags of the C++ library. may be
+#     /usr/local or /opt/local
+# REGTESTS: contains 'sof' directory, with .sof files immediately within.
+#     Default is $PWD/pipedata/regression/giraffe.
+# REGTESTS_{RAW,STATIC,CALIB}: environment variables used by the above .sof
+#     files. This defaults to $REGTESTS/{raw,static,data}
+# ESOREX_EXE: points at the esorex executable. Defaults to the esorex
+#     from $PATH
 #
 # Usage of this module:
 #     esorex_exe : Path
@@ -44,45 +49,27 @@ from warnings import warn
 
 
 def find_frameset_dir():
-    regtests_environ = (
-        Path(environ["REGTESTS"]).resolve() if "REGTESTS" in environ else None
-    )
-    regtests_cwd = (
-        Path.cwd()
-        .joinpath("pipedata")
-        .joinpath("regression")
-        .joinpath("giraffe")
-        .joinpath("dfs")
-        .resolve()
-    )
+    regtests_environ = Path(environ["REGTESTS"]).resolve() if "REGTESTS" in environ else None
+    regtests_cwd = Path.cwd().joinpath("pipedata").joinpath("regression").joinpath("giraffe").joinpath("dfs").resolve()
 
     if regtests_environ is None and regtests_cwd is None:
         return None
+    if regtests_environ is not None and regtests_environ.is_dir() and regtests_environ.joinpath("sof").is_dir():
+        regtests = regtests_environ
+    elif regtests_cwd is not None and regtests_cwd.is_dir() and regtests_cwd.joinpath("sof").is_dir():
+        regtests = regtests_cwd
     else:
-        if (
-            regtests_environ is not None
-            and regtests_environ.is_dir()
-            and regtests_environ.joinpath("sof").is_dir()
-        ):
-            regtests = regtests_environ
-        elif (
-            regtests_cwd is not None
-            and regtests_cwd.is_dir()
-            and regtests_cwd.joinpath("sof").is_dir()
-        ):
-            regtests = regtests_cwd
-        else:
-            return None  # Neither directory meets requirements
+        return None  # Neither directory meets requirements
 
-        # These environment variables are used within the .sof files.
-        if "REGTESTS_RAW" not in environ:
-            environ["REGTESTS_RAW"] = str(regtests.joinpath("raw"))
-        if "REGTESTS_STATIC" not in environ:
-            environ["REGTESTS_STATIC"] = str(regtests.joinpath("datastatic"))
-        if "REGTESTS_CALIB" not in environ:
-            environ["REGTESTS_CALIB"] = str(regtests.joinpath("cal"))
+    # These environment variables are used within the .sof files.
+    if "REGTESTS_RAW" not in environ:
+        environ["REGTESTS_RAW"] = str(regtests.joinpath("raw"))
+    if "REGTESTS_STATIC" not in environ:
+        environ["REGTESTS_STATIC"] = str(regtests.joinpath("datastatic"))
+    if "REGTESTS_CALIB" not in environ:
+        environ["REGTESTS_CALIB"] = str(regtests.joinpath("cal"))
 
-        return regtests.joinpath("sof")
+    return regtests.joinpath("sof")
 
 
 def set_recipe_dir():
@@ -105,9 +92,7 @@ def sof_number(sof):
 def get_sofs():
     sofs = sorted(frameset_dir.glob("*.sof"))
     if "SOFS" in environ:
-        numbers_to_sofs = dict(
-            ((int(sof_number(sof_path)), sof_path) for sof_path in sofs)
-        )
+        numbers_to_sofs = {int(sof_number(sof_path)): sof_path for sof_path in sofs}
         sofs = []
 
         try:
@@ -119,7 +104,8 @@ def get_sofs():
                     sofs.append(numbers_to_sofs[int(range_or_single)])
         except Exception:
             warn(
-                "Invalid format for SOFS variable. Accepted format: ',' delimited list of integer or integer-integer"
+                "Invalid format for SOFS variable. Accepted format: ',' delimited list of integer or integer-integer",
+                stacklevel=2,
             )
             sofs = sorted(frameset_dir.glob("*.sof"))
 
@@ -128,8 +114,10 @@ def get_sofs():
 
 frameset_dir = find_frameset_dir()
 if frameset_dir is None:
-    raise RuntimeError(
-        "Environment variable REGTESTS (containing sof, raw, datastatic, cal) is required to be set, or pipedata/regression/giraffe must exist"
+    msg = (
+        "Environment variable REGTESTS (containing sof, raw, datastatic, cal) is required to be set, "
+        "or pipedata/regression/giraffe must exist"
     )
+    raise RuntimeError(msg)
 
 set_recipe_dir()

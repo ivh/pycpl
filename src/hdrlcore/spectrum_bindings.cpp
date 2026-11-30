@@ -239,7 +239,11 @@ bind_spectrum1d(py::module_& m)
           },
           py::arg("method"),
           R"docstring(
-          Constructor for the hdrl_parameter in the case of interpolation.
+          Construct parameters for experimental windowed B-spline fitting.
+
+          This wraps an experimental HDRL interface whose C API is not
+          guaranteed to be stable. The HDRL manual recommends against using
+          windowed fitting in production.
 
           Parameters
           ----------
@@ -314,8 +318,21 @@ bind_spectrum1d(py::module_& m)
       spectrum1d_class(m, "Spectrum1D", py::buffer_protocol());
 
   spectrum1d_class.doc() = R"docstring(
-      A hdrl.core.Spectrum1D is an HDRL spectrum1D containing the wavelengths, the fluxes at
-      each wavelength together with their errors, and a wavelength scale.
+      A hdrl.core.Spectrum1D is an HDRL 1D spectrum containing the wavelengths,
+      the fluxes at each wavelength together with their errors, a bad-pixel
+      map, and a wavelength scale (linear or logarithmic).
+
+      Wavelengths are treated as error-free, so wavelength operations do not
+      propagate errors. Flux operations support linear error propagation.
+      Arithmetic between two spectra requires that they are defined on the
+      same wavelengths in the same order. Constructors require the
+      wavelengths to be strictly increasing. This is a PyHDRL restriction;
+      HDRL C may accept unsorted wavelengths and sort a copy for some
+      operations.
+
+      Resampling supports interpolation
+      (`resample` / `resample_to_wavelengths`), fitting (`resample_fit`,
+      `resample_windowed_fit`), and integration (`resample_integrate`).
   )docstring";
 
   spectrum1d_class
@@ -717,7 +734,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
 
           Returns
           -------
@@ -742,7 +759,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
 
           Returns
           -------
@@ -767,7 +784,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
 
           Returns
           -------
@@ -812,7 +829,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
           )docstring")
       .def(
           "add_spectrum",
@@ -832,7 +849,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
           )docstring")
       .def(
           "sub_spectrum",
@@ -852,7 +869,7 @@ bind_spectrum1d(py::module_& m)
           Parameters
           ----------
           other : hdrl.core.Spectrum1D
-              The other second factor.
+              The other spectrum.
           )docstring")
       // Spectrum Shift Operations
       .def(
@@ -1116,7 +1133,12 @@ bind_spectrum1d(py::module_& m)
           },
           py::arg("wavelengths"), py::arg("k"), py::arg("nCoeff"),
           R"docstring(
-          Resample a spectrum on the wavelengths with B-spline fit.
+          Resample a spectrum on the wavelengths with an experimental
+          windowed B-spline fit.
+
+          This wraps an experimental HDRL interface whose C API is not
+          guaranteed to be stable. The HDRL manual recommends against using
+          windowed fitting in production.
 
           Parameters
           ----------
@@ -1364,8 +1386,13 @@ bind_spectrum1d(py::module_& m)
       spectrum1dlist_class(m, "Spectrum1DList");
 
   spectrum1dlist_class.doc() = R"docstring(
-      A hdrl.core.Spectrum1DList is a container for storing hdrl.core.Spectrum1D objects. It provides basic
-      list management features. It corresponds to the HDRL spectrum1Dlist.
+      A hdrl.core.Spectrum1DList is a container for storing hdrl.core.Spectrum1D
+      objects. It provides basic list management (indexing, iteration, pop)
+      and can collapse its members onto a common wavelength grid. It
+      corresponds to the HDRL spectrum1Dlist.
+
+      An empty list can be created with hdrl.core.Spectrum1DList(). A list can
+      also be constructed from a sequence of hdrl.core.Spectrum1D objects.
     )docstring";
 
   spectrum1dlist_class.def(py::init<>(), "Create an empty spectrum list")

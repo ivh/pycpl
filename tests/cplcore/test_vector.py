@@ -1,5 +1,5 @@
 # This file is part of PyCPL the ESO CPL Python language bindings
-# Copyright (C) 2020-2024 European Southern Observatory
+# Copyright (C) 2020-2026 European Southern Observatory
 #
 # This program is free software: you can redistribute it and/or modify
 # it under the terms of the GNU General Public License as published by
@@ -18,14 +18,12 @@ import itertools
 import math
 import random
 import re
-import sys
 import subprocess
+import sys
 
-
-from astropy.io import fits
 import numpy as np
 import pytest
-
+from astropy.io import fits
 from cpl import core as cplcore
 
 
@@ -89,9 +87,7 @@ class TestVector:
             vfile_write.write("\n")  # Fails (2)
             vfile_write.write("2 89172\n")  # OK
             vfile_write.write("# 1 2 234Anything\n ")  # Fails (1)
-            vfile_write.write(
-                " # 1239024 12312\n "
-            )  # Fails (1) with leading whitespace
+            vfile_write.write(" # 1239024 12312\n ")  # Fails (1) with leading whitespace
             vfile_write.write("3 -104\n")  # OK
             vfile_write.write("20012\n")  # Fails (3) turns into (1)
             vfile_write.write("4 11.1289\n")  # OK
@@ -104,9 +100,7 @@ class TestVector:
         assert v[3] == 11.1289
 
     def test_load(self, make_mock_fits):
-        file_contents = fits.HDUList(
-            [fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))]
-        )
+        file_contents = fits.HDUList([fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))])
         fits_file = make_mock_fits(file_contents)
 
         v = cplcore.Vector.load(fits_file, 0)
@@ -123,18 +117,14 @@ class TestVector:
             _ = cplcore.Vector.load(vfile, 0)
 
     def test_load_bigbadext(self, make_mock_fits):
-        file_contents = fits.HDUList(
-            [fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))]
-        )
+        file_contents = fits.HDUList([fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))])
         fits_file = make_mock_fits(file_contents)
 
         with pytest.raises(cplcore.FileIOError):
             _ = cplcore.Vector.load(fits_file, 1)
 
     def test_load_smallbadext(self, make_mock_fits):
-        file_contents = fits.HDUList(
-            [fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))]
-        )
+        file_contents = fits.HDUList([fits.PrimaryHDU(data=np.array([9101, 89172, -104, 11.1289]))])
         fits_file = make_mock_fits(file_contents)
 
         with pytest.raises(cplcore.IllegalInputError):
@@ -151,7 +141,7 @@ class TestVector:
         with pytest.raises(cplcore.FileIOError):
             _ = cplcore.Vector.load(vfile, 0)
 
-    cycles_to_test = [13, 16, 256, 257]
+    cycles_to_test = (13, 16, 256, 257)
 
     @pytest.mark.parametrize("n", cycles_to_test)
     def test_cycle(self, n):
@@ -208,7 +198,7 @@ class TestVector:
         - any linear combination of full sine and cosine curves
         will be cycled accurately... """
 
-        for i in range(0, n):
+        for i in range(n):
             value = math.sin(i * (2 * math.pi) / n)
             src[i] = value
 
@@ -247,7 +237,7 @@ class TestVector:
         peak = 769.52
         pos = 0.0
 
-        for n in range(0, N):
+        for n in range(N):
             d = pos - in_centre
 
             xval[n] = pos
@@ -273,15 +263,11 @@ class TestVector:
             if n == 34:
                 pos += 1.0
 
-        fit_gaussian_output = cplcore.Vector.fit_gaussian(
-            xval, yval, ysig, cplcore.FitMode.ALL
-        )
+        fit_gaussian_output = cplcore.Vector.fit_gaussian(xval, yval, ysig, cplcore.FitMode.ALL)
         assert fit_gaussian_output.x0 == 25
         assert fit_gaussian_output.sigma == 10
         assert round(fit_gaussian_output.area, 0) == 19289
-        assert np.isclose(
-            fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps
-        )
+        assert np.isclose(fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps)
         cov = fit_gaussian_output.covariance
         # """ The covariance matrix must be 4 X 4, symmetric, positive definite """
         assert cov.shape == (4, 4)
@@ -330,7 +316,7 @@ class TestVector:
         peak = 769.52
         pos = 0.0
 
-        for n in range(0, N):
+        for n in range(N):
             d = pos - in_centre
 
             xval[n] = pos
@@ -369,7 +355,7 @@ class TestVector:
         peak = 769.52
         pos = 0.0
 
-        for n in range(0, N):
+        for n in range(N):
             d = pos - in_centre
 
             xval[n] = pos
@@ -404,9 +390,7 @@ class TestVector:
         assert fit_gaussian_output.x0 == 25
         assert fit_gaussian_output.sigma == 10
         assert round(fit_gaussian_output.area, 0) == 19289
-        assert np.isclose(
-            fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps
-        )
+        assert np.isclose(fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps)
         cov = fit_gaussian_output.covariance
         # """ The covariance matrix must be 4 X 4, symmetric, positive definite """
         assert cov.shape == (4, 4)
@@ -423,7 +407,7 @@ class TestVector:
         peak = 769.52
         pos = 0.0
 
-        for n in range(0, N):
+        for n in range(N):
             d = pos - in_centre
 
             xval[n] = pos
@@ -458,9 +442,7 @@ class TestVector:
         assert fit_gaussian_output.x0 == 25
         assert fit_gaussian_output.sigma == 10
         assert round(fit_gaussian_output.area, 0) == 19289
-        assert np.isclose(
-            fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps
-        )
+        assert np.isclose(fit_gaussian_output.offset, 1.29569e-15, np.finfo(np.double).eps)
         cov = fit_gaussian_output.covariance
         # """ The covariance matrix must be 4 X 4, symmetric, positive definite """
         assert cov.shape == (4, 4)
@@ -705,9 +687,7 @@ class TestVector:
         sinus = self.create_sinus()
         tmp_vec = cplcore.Vector(sinus)
 
-        tmp_vec.save(
-            filename, cplcore.Type.DOUBLE, None, cplcore.io.CREATE | cplcore.io.CREATE
-        )
+        tmp_vec.save(filename, cplcore.Type.DOUBLE, None, cplcore.io.CREATE | cplcore.io.CREATE)
         with fits.open(filename) as hdu_list:
             hdu_list.verify(option="exception")
 
@@ -777,9 +757,7 @@ class TestVector:
 
         assert self.isclose(tmp_vec, sinus, 10.0 * np.finfo(np.float32).eps)
         tmp_vec.subtract(sinus)
-        assert math.isclose(
-            tmp_vec.max() + tmp_vec.min(), 0.0, abs_tol=2.5 * sys.float_info.epsilon
-        )
+        assert math.isclose(tmp_vec.max() + tmp_vec.min(), 0.0, abs_tol=2.5 * sys.float_info.epsilon)
 
     def test_dump_file(self, tmp_path):
         d = tmp_path / "sub"
@@ -797,7 +775,7 @@ class TestVector:
 #------------------
 """
         contents = ""
-        with open(str(filename), "r") as f:
+        with open(str(filename)) as f:
             for line in f.readlines():
                 contents += line
         assert contents == outp
@@ -852,9 +830,7 @@ class TestVector:
         tmp_vec = cplcore.Vector.zeros(256)
         tmp_vec.fill(1.0)
 
-        assert math.isclose(
-            tmp_vec.sum(), 256, abs_tol=sys.float_info.epsilon * math.sqrt(256)
-        )
+        assert math.isclose(tmp_vec.sum(), 256, abs_tol=sys.float_info.epsilon * math.sqrt(256))
 
     def test_extract(self):
         tmp_vec = cplcore.Vector.zeros(256)
@@ -950,7 +926,7 @@ class TestVector:
         tmp_vec = sinus.filter_median_create(int(256 / 2))
         # DELETED cpl_test_error_macro(CPL_ERROR_NONE
         assert tmp_vec.size == 256
-        if (2 * (256 / 2)) == tmp_vec.size:
+        if tmp_vec.size == (2 * (256 / 2)):
             assert self.isclose(tmp_vec, sinus, 0.0)
 
     def test_filter_median3(self):
@@ -1105,9 +1081,7 @@ class TestVector:
 
         # Autocorrelation of scaled, offset sine, at zero offset, should be 1.
         vxc1, delta = cplcore.Vector.correlate(sinus, sinus, 0)
-        assert (
-            1.0 - vxc1[0] <= 144.0 * sys.float_info.epsilon
-        )  # *** Test isn't for abs values! ***
+        assert 1.0 - vxc1[0] <= 144.0 * sys.float_info.epsilon  # *** Test isn't for abs values! ***
 
         # Autocorrelation of scaled cosine, at zero offset, should also be 1.
         # *** Why a smaller tolerance in this case, though? ***
@@ -1126,11 +1100,8 @@ class TestVector:
             # Cross correlation of sine and cosine at zero offset should be zero.
             vxc1, delta = cplcore.Vector.correlate(sinus, cosinus, 0)
             xc = vxc1[0]
-            assert (
-                abs(xc) <= 2.82 * sys.float_info.epsilon
-            )  # Yet another tolerance value.
-            if abs(xc) > emax:
-                emax = abs(xc)
+            assert abs(xc) <= 2.82 * sys.float_info.epsilon  # Yet another tolerance value.
+            emax = max(emax, abs(xc))
 
         tmp_vec = cplcore.Vector(cosinus)
         # *** tmp_vec is a copy of cosinus so this test assertion is a check of the copy
@@ -1143,8 +1114,7 @@ class TestVector:
         # Cross correlation of cosine with negated cosine at zero offset should be -1
         # *** Should be math.isclose(xc, -1.0, abs_tol=...)! ***
         assert math.isclose(abs(xc), abs(-1.0), abs_tol=5.0 * sys.float_info.epsilon)
-        if abs(1 + xc) > emax:
-            emax = abs(1 + xc)
+        emax = max(emax, abs(1 + xc))
 
         vxc = cplcore.Vector.zeros(1)
         if 256 % 2 == 0:  # *** 256 % 2 is always 0! ***
@@ -1155,15 +1125,11 @@ class TestVector:
                 vxc, delta = cplcore.Vector.correlate(
                     sinus, cosinus, half_search
                 )  # Delta is index of maximum cross-correlation
-                xc = vxc[
-                    delta
-                ]  # Maximum value of sine-cosine cross correlation within current offset range
+                xc = vxc[delta]  # Maximum value of sine-cosine cross correlation within current offset range
                 assert (
                     1 if xc > xcp else 0 != True
                 )  # *** This does nothing! Assertion passes regardless of values of xxc, xcp ***
-                assert (
-                    abs(delta - (i + 1)) == i + 1
-                )  # delta should be 0 or 2i, i.e. an offset of -i or + i.
+                assert abs(delta - (i + 1)) == i + 1  # delta should be 0 or 2i, i.e. an offset of -i or + i.
 
             # At max i the max offset corresponds to pi/2, so cross correlation should be 1.
             # *** Should be math.isclose(xc, 1.0, abs_tol=...) ***
@@ -1173,8 +1139,7 @@ class TestVector:
             vxc, delta = cplcore.Vector.correlate(sinus, cosinus, half_search)
             xc = vxc[delta]
             assert abs(delta - int(256 / 3)) == 256 / 4
-            if abs(1 - xc) > emax:
-                emax = abs(1 - xc)
+            emax = max(emax, abs(1 - xc))
 
         sinus = cplcore.Vector.zeros(256 - 24)
 
@@ -1185,10 +1150,9 @@ class TestVector:
         vxc, delta = cplcore.Vector.correlate(cosinus, sinus, half_search)
         xc = vxc[delta]
         delta -= 256
-        assert 0 == delta + int(24 / 2)
+        assert delta + int(24 / 2) == 0
         assert math.isclose(abs(xc), abs(1.0), abs_tol=16.5 * sys.float_info.epsilon)
-        if abs(1 - xc) > emax:
-            emax = abs(1 - xc)
+        emax = max(emax, abs(1 - xc))
 
         last_k = 0
         for k in range(1, 24):
@@ -1199,11 +1163,8 @@ class TestVector:
             xc = vxc[delta]
             delta -= 256
             assert delta + (24 / 2) == k
-            assert math.isclose(
-                abs(xc), abs(1.0), abs_tol=18.5 * sys.float_info.epsilon
-            )
-            if abs(1 - xc) > emax:
-                emax = abs(1 - xc)
+            assert math.isclose(abs(xc), abs(1.0), abs_tol=18.5 * sys.float_info.epsilon)
+            emax = max(emax, abs(1 - xc))
 
             last_k = k
 
@@ -1218,12 +1179,9 @@ class TestVector:
             vxc, delta = cplcore.Vector.correlate(cosinus, sinus, half_search)
             xc = vxc[delta]
             delta -= half_search
-            assert math.isclose(
-                abs(xc), abs(1.0), abs_tol=25.0 * sys.float_info.epsilon
-            )
+            assert math.isclose(abs(xc), abs(1.0), abs_tol=25.0 * sys.float_info.epsilon)
             assert delta + (24 / 2) == k
-            if abs(1 - xc) > emax:
-                emax = abs(1 - xc)
+            emax = max(emax, abs(1 - xc))
 
         """Compare with increasing negative shift and increasing drop of elements
        - only up to half the length-difference """
@@ -1241,7 +1199,7 @@ class TestVector:
             xc = vxc[delta]
             delta -= half_search
             assert xc <= xcp
-            assert 0.0 <= (delta + k) + (24 / 2)
+            assert (delta + k) + (24 / 2) >= 0.0
 
         sinus = cplcore.Vector(cosinus)
         assert self.isclose(sinus, cosinus, 0.0)
@@ -1250,12 +1208,9 @@ class TestVector:
         xc = vxc[delta]
         delta -= half_search
         assert math.isclose(abs(xc), abs(1.0), abs_tol=5.0 * sys.float_info.epsilon)
-        if abs(1 - xc) > emax:
-            emax = abs(1 - xc)
+        emax = max(emax, abs(1 - xc))
 
-        vxc_swapped, delta_swapped = cplcore.Vector.correlate(
-            cosinus, sinus, half_search
-        )
+        vxc_swapped, delta_swapped = cplcore.Vector.correlate(cosinus, sinus, half_search)
         assert delta + half_search == delta_swapped
         assert xc == vxc_swapped[delta + half_search]
         # DELETED cpl_test_nonnull_macro(data)
@@ -1265,7 +1220,7 @@ class TestVector:
         for k in range(int(256 / 50), 7):
             xcp = xc
 
-            for i in range(0, 256):
+            for i in range(256):
                 sinus[i] = math.cos(((i + k) * 2 * math.pi) / 256)
 
             vxc, delta = cplcore.Vector.correlate(cosinus, sinus, half_search)
@@ -1278,7 +1233,7 @@ class TestVector:
             delta -= half_search
             assert k == -delta
             assert math.isclose(abs(xcn), abs(xc), abs_tol=7.0 * sys.float_info.epsilon)
-            for i in range(0, 256):
+            for i in range(256):
                 sinus[i] = math.cos(((i - k) * 2 * math.pi) / 256)
 
             vxc, delta = cplcore.Vector.correlate(cosinus, sinus, half_search)
@@ -1288,7 +1243,7 @@ class TestVector:
 
         half_search = 256
 
-        for i in range(0, 256):
+        for i in range(256):
             sinus[i] = 2.0 * random.random() - 1.0
 
         cosinus = sinus.copy()
@@ -1308,8 +1263,5 @@ class TestVector:
             xc = vxc[delta]
             delta -= half_search
             assert delta <= 0.0
-            assert math.isclose(
-                abs(xc), abs(1.0), abs_tol=23.5 * sys.float_info.epsilon
-            )
-            if abs(1 - xc) > emax:
-                emax = abs(1 - xc)
+            assert math.isclose(abs(xc), abs(1.0), abs_tol=23.5 * sys.float_info.epsilon)
+            emax = max(emax, abs(1 - xc))

@@ -121,6 +121,12 @@ load_fits_image(const std::filesystem::path& filename,
 std::pair<std::shared_ptr<ImageBase>, int> labelise_mask(const Mask& from);
 
 /**
+ * @brief Type alias for the generic image pixel type
+ */
+using pixel_value =
+    std::variant<int, float, double, std::complex<float>, std::complex<double>>;
+
+/**
  * A 2-dimensional data structure with a pixel type
  * (One of int, float, double, float complex, double complex)
  * And an optional bad pixel map
@@ -133,8 +139,8 @@ std::pair<std::shared_ptr<ImageBase>, int> labelise_mask(const Mask& from);
  * Utilities include:
  * FITS File Input/Output
  * ImageBase arithmetic, casting, extraction, thresholding, filtering,
- * resampling Bad pixel handling Generation of test images Special functions,
- * such as image quality estimator.
+ * resampling Bad pixel handling Generation of test images Special
+ * functions, such as image quality estimator.
  */
 class ImageBase
 {
@@ -316,9 +322,7 @@ class ImageBase
    * @returns null when the pixel at said location is rejected, otherwise
    *          the pixel at the location
    */
-  std::optional<std::variant<double, int, float, std::complex<float>,
-                             std::complex<double>>>
-  get_either(size y, size x) const;
+  std::optional<pixel_value> get_either(size y, size x) const;
 
   /**
    * @brief    Removes this image's Bad Pixel Map (BPM), returning it if it
@@ -415,9 +419,7 @@ class ImageBase
    * @throws AccessOutOfRangeError if the passed position is not in the image
    * @throws InvalidTypeError If the given variant doesn't match this image
    */
-  void set_either(size y, size x,
-                  std::variant<double, int, float, std::complex<float>,
-                               std::complex<double>>);
+  void set_either(size y, size x, pixel_value);
 
   /**
    * @brief Complex conjugate the pixels in a complex image

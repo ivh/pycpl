@@ -52,8 +52,7 @@ Flat::compute(std::shared_ptr<ImageList> hdrl_data, Collapse collapse,
                            stat_mask.m, collapse.ptr(), m_interface, &master,
                            &contrib_map);
   /// return results in namedtuple FlatResult
-  py::module_ col = py::module_::import("collections");
-  py::object ntup = col.attr("namedtuple")("FlatResult", "master contrib_map");
+  py::object ntup = py::module_::import("hdrl.func").attr("FlatResult");
   Image item = Image(master);
   py::object result =
       ntup(std::make_shared<Image>(item), pycpl_image(contrib_map));
